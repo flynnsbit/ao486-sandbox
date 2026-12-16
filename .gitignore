@@ -1,0 +1,26 @@
+# QEMU source & build trees (fetched/built by ./build_qemu.sh)
+qemu-[0-9]*/
+build/
+*.tar.xz
+*.tar.gz
+
+# Disk images, snapshots, screenshots, logs
+*.vhd
+*.vhdx
+*.img
+*.ima
+*.iso
+*.bin
+*.cue
+*.chd
+*.qcow2
+*.png
+*.ppm
+*.jsonl
+*.log
+
+# Python / macOS
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
