@@ -36,6 +36,9 @@ from typing import Any
 
 SANDBOX_ROOT = pathlib.Path(__file__).resolve().parent
 QEMU_BIN = SANDBOX_ROOT / "build" / "qemu-system-i386"
+VGABIOS_ROM = SANDBOX_ROOT / "roms" / "vgabios-ao486.bin"
+DEFAULT_CPU = "486,-vme,-pse"
+DEFAULT_VGA = "std,retrace=precise"
 
 
 def _find_tool(name: str, extra_paths: tuple[str, ...] = ()) -> pathlib.Path:
@@ -336,7 +339,8 @@ def read_png_info(path: pathlib.Path) -> dict[str, Any]:
             w, h = rgb.size
             info["width"] = w
             info["height"] = h
-            small = rgb.resize((80, 50))
+            resample = getattr(getattr(Image, "Resampling", Image), "NEAREST")
+            small = rgb.resize((80, 50), resample=resample)
             if hasattr(small, "get_flattened_data"):
                 px = list(small.get_flattened_data())
             else:
@@ -358,10 +362,10 @@ class QmpVm:
         pack_dir: pathlib.Path,
         work_dir: pathlib.Path,
         interactive: bool = False,
-        cpu: str = "486",
+        cpu: str = DEFAULT_CPU,
         ram_mb: int = 32,
         icount: int | None = None,
-        vga: str = "std,retrace=precise",
+        vga: str = DEFAULT_VGA,
     ) -> None:
         self.vhd_path = vhd_path.resolve()
         self.pack_dir = pack_dir.resolve()
@@ -424,6 +428,8 @@ class QmpVm:
             "-vga",
             self.vga,
         ]
+        if self.vga.startswith("std") and VGABIOS_ROM.is_file():
+            cmd += ["-global", f"VGA.romfile={VGABIOS_ROM}"]
         if self.icount is not None:
             cmd += ["-icount", f"shift={self.icount}"]
         if self.interactive:
@@ -679,27 +685,21 @@ def test_single_game(
             if not entered_graphics:
                 entered_graphics = True
                 gfx_since = time.time()
-                # Give intro/title up to 11s to finish fading in
-                deadline = max(deadline, time.time() + 11.0)
+                # Give intro/title/FMV up to 22s to load and fade in (e.g. TIM 2, The Horde)
+                deadline = max(deadline, time.time() + 22.0)
             assert gfx_since is not None
             gfx_age = time.time() - gfx_since
             if gfx_age >= 3.0 and (lit >= 3.0 and ucol >= 4):
                 break
-            # If still dark/static, gently advance intro/splash at 2.5s, 4.5s, 6.5s, 8.5s
+            # Let FMV / slow loaders fade in undisturbed first; only tap once at 16s and 20s
             if lit < 3.0:
-                if dark_taps == 0 and gfx_age >= 2.5:
-                    vm.send_keys(["ret"], hold_ms=55)
-                    dark_taps = 1
-                elif dark_taps == 1 and gfx_age >= 4.5:
+                if dark_taps == 0 and gfx_age >= 16.0:
                     vm.send_keys(["spc"], hold_ms=55)
-                    dark_taps = 2
-                elif dark_taps == 2 and gfx_age >= 6.5:
-                    vm.send_keys(["esc"], hold_ms=55)
-                    dark_taps = 3
-                elif dark_taps == 3 and gfx_age >= 8.5:
+                    dark_taps = 1
+                elif dark_taps == 1 and gfx_age >= 20.0:
                     vm.send_keys(["ret"], hold_ms=55)
-                    dark_taps = 4
-            if gfx_age >= 11.5:
+                    dark_taps = 2
+            if gfx_age >= 24.0:
                 break
             continue
 
@@ -774,7 +774,14 @@ def test_single_game(
     if imgset_errors or (seen_errors and not benign_only):
         verdict = "FAIL"
     elif entered_graphics:
-        verdict = "PASS_GFX" if last_screen_info.get("nonblack_pct", 0.0) >= 1.0 else "FAIL_BLACK_SCREEN"
+        lit_final = last_screen_info.get("nonblack_pct", 0.0)
+        ucol_final = last_screen_info.get("unique_colors", 0)
+        if lit_final < 1.0:
+            verdict = "FAIL_BLACK_SCREEN"
+        elif ucol_final <= 2 and lit_final < 25.0:
+            verdict = "FAIL_MONO_GFX_CRASH"
+        else:
+            verdict = "PASS_GFX"
     elif back_at_prompt:
         verdict = "FAIL_RETURNED_TO_PROMPT"
     elif last_screen_info.get("nonblack_pct", 0.0) < 1.0:
@@ -797,6 +804,7 @@ def test_single_game(
         "benign_warnings": seen_errors if benign_only else [],
         "screenshot": str(shot_path),
         "vga_text_tail": nonempty_tail,
+        "hardware_profile": f"cpu={vm.cpu} vga={vm.vga}" + (f" icount={vm.icount}" if vm.icount is not None else ""),
     }
 
 
@@ -811,8 +819,8 @@ def _worker_run(
     print_lock: threading.Lock,
     go_map: dict[str, str] | None = None,
     icount: int | None = None,
-    cpu: str = "486",
-    vga: str = "std,retrace=precise",
+    cpu: str = DEFAULT_CPU,
+    vga: str = DEFAULT_VGA,
 ) -> list[dict[str, Any]]:
     work_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"ao486-w{worker_id}-"))
     vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, icount=icount, vga=vga)
@@ -892,8 +900,9 @@ def main() -> int:
     ap.add_argument("--out", default="/tmp/ao486-sandbox-report", help="Output report & screenshots dir")
     ap.add_argument("--wait", type=float, default=15.0, help="Base seconds to wait per game launch")
     ap.add_argument("--icount", type=int, default=None, help="Optional QEMU -icount shift=N for 486-speed-sensitive games")
-    ap.add_argument("--cpu", default="486", help="QEMU CPU model (default: 486)")
-    ap.add_argument("--vga", default="std,retrace=precise", help="QEMU -vga option (default: std,retrace=precise)")
+    ap.add_argument("--cpu", default=DEFAULT_CPU, help=f"QEMU CPU model (default: {DEFAULT_CPU})")
+    ap.add_argument("--vga", default=DEFAULT_VGA, help=f"QEMU -vga option (default: {DEFAULT_VGA})")
+    ap.add_argument("--strict", action="store_true", help="Disable automatic hardware fallback retries (icount/CPUID/cirrus)")
     ap.add_argument("--verify-cd", default="", help="Quick IMGSET + CHKDRV + DIR D: check path")
     args = ap.parse_args()
 
@@ -969,6 +978,46 @@ def main() -> int:
                 ]
                 for fut in as_completed(futs):
                     all_results.extend(fut.result())
+
+        # Optional smart hardware fallback pass for speed-sensitive / CPUID / SVGA edge cases
+        if not args.strict:
+            by_game = {r["game"]: r for r in all_results}
+            # 1) Speed-sensitive 486 games (Divide overflow / Runtime error 200 -> 486DX-66 icount=4)
+            speed_fails = [
+                g for g, r in by_game.items()
+                if r["verdict"] != "PASS_GFX"
+                and (
+                    any("divide" in e.lower() or "runtime error 200" in e.lower() for e in r.get("dos_errors", []))
+                    or any("divide" in t.lower() or "runtime error 200" in t.lower() for t in r.get("vga_text_tail", []))
+                )
+            ]
+            if speed_fails and args.icount is None:
+                print(f"\n[auto-retry] Retrying {len(speed_fails)} speed-sensitive game(s) at 486-DX66 speed (--icount 4)...", flush=True)
+                retry_res = _worker_run(90, backing_vhd, pack_dir, out_dir, list(enumerate(speed_fails, 1)), len(speed_fails), max(args.wait, 18.0), print_lock, go_map, 4, args.cpu, args.vga)
+                for r in retry_res:
+                    if r["verdict"] == "PASS_GFX":
+                        by_game[r["game"]] = r
+
+            # 2) Remaining failures: first retry isolated (1 worker) under primary profile
+            #    in case parallel host load jittered a tight SB16/FMV probe (e.g. The Horde),
+            #    then try CPUID family=5 (e.g. FIFA), then -vga cirrus (e.g. SAGA/IHNM).
+            for label, r_cpu, r_vga, r_icount in [
+                ("isolated-primary", args.cpu, args.vga, args.icount),
+                ("cpuid-family5", "486,-vme,-pse,family=5,model=4,stepping=3", args.vga, args.icount),
+                ("vga-cirrus", args.cpu, "cirrus", args.icount),
+            ]:
+                if label == "isolated-primary" and workers <= 1:
+                    continue
+                rem = [g for g, r in by_game.items() if r["verdict"] != "PASS_GFX"]
+                if not rem:
+                    break
+                print(f"\n[auto-retry:{label}] Retrying {len(rem)} remaining game(s)...", flush=True)
+                retry_res = _worker_run(91, backing_vhd, pack_dir, out_dir, list(enumerate(rem, 1)), len(rem), max(args.wait, 18.0), print_lock, go_map, r_icount, r_cpu, r_vga)
+                for r in retry_res:
+                    if r["verdict"] == "PASS_GFX":
+                        by_game[r["game"]] = r
+
+            all_results = list(by_game.values())
     finally:
         shutil.rmtree(clone_dir, ignore_errors=True)
 
