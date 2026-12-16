@@ -9,6 +9,7 @@
 #include "qapi/error.h"
 #include "block/block-io.h"
 #include "block/block_int.h"
+#include "qemu/bswap.h"
 #include "qemu/module.h"
 #include "qemu/error-report.h"
 
@@ -17,13 +18,24 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 
+typedef struct CueTocTrack {
+    uint8_t track_num;
+    uint8_t is_audio;
+    uint32_t start_lba;
+} CueTocTrack;
+
 typedef struct BDRVCueState {
     int bin_fd;
     uint32_t raw_sector_size;
     uint32_t data_offset;
     uint64_t start_lba;
     uint64_t data_sectors;
+    CueTocTrack tracks[99];
+    int num_tracks;
+    uint32_t leadout_lba;
 } BDRVCueState;
+
+int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);
 
 static char *cue_find_file_ci(const char *dir_path, const char *target_name)
 {
@@ -159,6 +171,8 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
 
         int file_count = 0;
         int cur_track = 0;
+        int cur_track_idx = -1;
+        uint64_t cur_file_base_lba = 0;
         char *saveptr = NULL;
         char *line = strtok_r(cue_buf, "\r\n", &saveptr);
         while (line) {
@@ -167,32 +181,51 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
             }
             if (g_ascii_strncasecmp(line, "FILE ", 5) == 0) {
                 file_count++;
+                char *entry_name = NULL;
+                const char *p = line + 5;
+                while (*p && isspace((unsigned char)*p)) {
+                    p++;
+                }
+                if (*p == '"') {
+                    p++;
+                    const char *q = strchr(p, '"');
+                    if (q && q > p) {
+                        entry_name = g_strndup(p, (gsize)(q - p));
+                    }
+                } else {
+                    const char *q = p;
+                    while (*q && !isspace((unsigned char)*q)) {
+                        q++;
+                    }
+                    if (q > p) {
+                        entry_name = g_strndup(p, (gsize)(q - p));
+                    }
+                }
                 if (!first_file) {
-                    const char *p = line + 5;
-                    while (*p && isspace((unsigned char)*p)) {
-                        p++;
-                    }
-                    if (*p == '"') {
-                        p++;
-                        const char *q = strchr(p, '"');
-                        if (q && q > p) {
-                            first_file = g_strndup(p, (gsize)(q - p));
-                        }
+                    first_file = entry_name;
+                    cur_file_base_lba = 0;
+                } else {
+                    /* Multi-file CUE: advance synthetic base LBA for subsequent audio track files */
+                    if (cur_file_base_lba == 0) {
+                        cur_file_base_lba = 4500;
                     } else {
-                        const char *q = p;
-                        while (*q && !isspace((unsigned char)*q)) {
-                            q++;
-                        }
-                        if (q > p) {
-                            first_file = g_strndup(p, (gsize)(q - p));
-                        }
+                        cur_file_base_lba += 4500;
                     }
+                    g_free(entry_name);
                 }
             } else if (g_ascii_strncasecmp(line, "TRACK ", 6) == 0) {
                 int trk = 0;
                 char mode[32] = {0};
                 if (sscanf(line + 6, "%d %31s", &trk, mode) >= 1) {
                     cur_track = trk;
+                    cur_track_idx = -1;
+                    if (s->num_tracks < 99 && trk >= 1 && trk <= 99) {
+                        cur_track_idx = s->num_tracks++;
+                        s->tracks[cur_track_idx].track_num = (uint8_t)trk;
+                        s->tracks[cur_track_idx].is_audio =
+                            (g_ascii_strcasecmp(mode, "AUDIO") == 0) ? 1 : 0;
+                        s->tracks[cur_track_idx].start_lba = (uint32_t)cur_file_base_lba;
+                    }
                     if (trk == 1 && file_count <= 1) {
                         if (g_ascii_strcasecmp(mode, "MODE1/2352") == 0) {
                             raw_sz = 2352;
@@ -215,6 +248,10 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
                 if (sscanf(line + 6, "%d %31s", &idx, msf) == 2) {
                     uint64_t lba = 0;
                     if (cue_parse_msf(msf, &lba)) {
+                        if (cur_track_idx >= 0 && idx == 1) {
+                            s->tracks[cur_track_idx].start_lba =
+                                (uint32_t)(file_count == 1 ? lba : (cur_file_base_lba + lba));
+                        }
                         if (cur_track == 1 && idx == 1 && file_count <= 1) {
                             start_lba = lba;
                         } else if (cur_track == 2 && file_count == 1 && !have_end_lba &&
@@ -293,6 +330,13 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
     s->data_offset = data_off;
     s->start_lba = start_lba;
     s->data_sectors = data_sectors;
+    s->leadout_lba = (uint32_t)total_raw_sectors;
+    if (s->num_tracks > 0) {
+        uint32_t last_start = s->tracks[s->num_tracks - 1].start_lba;
+        if (s->leadout_lba <= last_start) {
+            s->leadout_lba = last_start + 4500;
+        }
+    }
     bs->total_sectors = (int64_t)(data_sectors * 4ULL); /* 2048 / 512 = 4 */
 
     g_free(cue_buf);
@@ -365,6 +409,71 @@ static void cue_close(BlockDriverState *bs)
         close(s->bin_fd);
         s->bin_fd = -1;
     }
+}
+
+static void cue_lba_to_msf(uint8_t *buf, uint32_t lba)
+{
+    lba += 150; /* 2-second Red Book pregap */
+    buf[0] = 0;
+    buf[1] = (uint8_t)((lba / 75) / 60);
+    buf[2] = (uint8_t)((lba / 75) % 60);
+    buf[3] = (uint8_t)(lba % 75);
+}
+
+int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track)
+{
+    if (!bs || !bs->drv || !bs->drv->format_name ||
+        strcmp(bs->drv->format_name, "cue") != 0) {
+        return -1;
+    }
+    BDRVCueState *s = bs->opaque;
+    if (!s || s->num_tracks <= 1) {
+        return -1;
+    }
+    if (start_track > s->num_tracks && start_track != 0xaa) {
+        return -1;
+    }
+
+    uint8_t *q = buf + 2;
+    *q++ = s->tracks[0].track_num;
+    *q++ = s->tracks[s->num_tracks - 1].track_num;
+
+    for (int i = 0; i < s->num_tracks; i++) {
+        if (start_track != 0xaa && s->tracks[i].track_num < start_track) {
+            continue;
+        }
+        if (start_track == 0xaa) {
+            break;
+        }
+        *q++ = 0;
+        *q++ = s->tracks[i].is_audio ? 0x10 : 0x14; /* ADR=1, CTRL=audio/data */
+        *q++ = s->tracks[i].track_num;
+        *q++ = 0;
+        if (msf) {
+            cue_lba_to_msf(q, s->tracks[i].start_lba);
+            q += 4;
+        } else {
+            stl_be_p(q, s->tracks[i].start_lba);
+            q += 4;
+        }
+    }
+
+    /* Lead-out track 0xAA */
+    *q++ = 0;
+    *q++ = s->tracks[s->num_tracks - 1].is_audio ? 0x10 : 0x14;
+    *q++ = 0xaa;
+    *q++ = 0;
+    if (msf) {
+        cue_lba_to_msf(q, s->leadout_lba);
+        q += 4;
+    } else {
+        stl_be_p(q, s->leadout_lba);
+        q += 4;
+    }
+
+    int len = (int)(q - buf);
+    stw_be_p(buf, len - 2);
+    return len;
 }
 
 static BlockDriver bdrv_cue = {

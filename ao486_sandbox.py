@@ -26,6 +26,7 @@ import os
 import pathlib
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -104,7 +105,61 @@ def prepare_direct_dos_backing(
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+    fix_fat32_fsinfo(clone)
     return clone, go_map
+
+
+def fix_fat32_fsinfo(vhd_path: pathlib.Path, part_offset: int = 1048576) -> None:
+    """Recompute valid FAT32 FSInfo free cluster count after mtools edits.
+    mcopy/mdel invalidate FSInfo (0xFFFFFFFF), which forces MS-DOS 7.1 to scan all
+    13,000+ FAT32 sectors on the first INT 21h AH=36h (GetDiskFreeSpace) call (~45s!).
+    """
+    try:
+        with open(vhd_path, "r+b") as f:
+            f.seek(part_offset)
+            bpb = f.read(512)
+            if len(bpb) < 512 or bpb[82:87] != b"FAT32":
+                return
+            bps = struct.unpack_from("<H", bpb, 11)[0]
+            spc = bpb[13]
+            rsvd = struct.unpack_from("<H", bpb, 14)[0]
+            num_fats = bpb[16]
+            tot_sec = struct.unpack_from("<I", bpb, 32)[0]
+            fat_sz = struct.unpack_from("<I", bpb, 36)[0]
+            fsinfo_sec = struct.unpack_from("<H", bpb, 48)[0]
+            bk_boot = struct.unpack_from("<H", bpb, 50)[0]
+            if bps != 512 or spc == 0 or fat_sz == 0:
+                return
+            count_clusters = (tot_sec - (rsvd + num_fats * fat_sz)) // spc
+            f.seek(part_offset + rsvd * bps)
+            fat = f.read(fat_sz * bps)
+            total_entries = min(count_clusters + 2, len(fat) // 4)
+            free_cnt = 0
+            nxt_free = 0xFFFFFFFF
+            # Fast unpack via memoryview
+            words = memoryview(fat).cast("I")
+            for clus in range(2, total_entries):
+                if (words[clus] & 0x0FFFFFFF) == 0:
+                    free_cnt += 1
+                    if nxt_free == 0xFFFFFFFF:
+                        nxt_free = clus
+            for sec in (fsinfo_sec, bk_boot + fsinfo_sec if bk_boot else 0):
+                if sec == 0:
+                    continue
+                off = part_offset + sec * bps
+                f.seek(off)
+                fsi = bytearray(f.read(512))
+                if (
+                    len(fsi) == 512
+                    and struct.unpack_from("<I", fsi, 0)[0] == 0x41615252
+                    and struct.unpack_from("<I", fsi, 484)[0] == 0x61417272
+                ):
+                    struct.pack_into("<I", fsi, 488, free_cnt)
+                    struct.pack_into("<I", fsi, 492, nxt_free)
+                    f.seek(off)
+                    f.write(fsi)
+    except Exception:
+        pass
 
 # QEMU QKeyCode mapping for typing DOS commands via QMP send-key
 _CHAR_TO_QKEY: dict[str, tuple[str, bool]] = {
@@ -199,7 +254,7 @@ def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
         return "y", "mouse:y"
     if re.search(r"Press\s+RETURN\s+to\s+confirm|Press\s+ENTER\s+to\s+confirm", full_text, re.IGNORECASE):
         return "ret", "confirm:ret"
-    if re.search(r"Would\s+you\s+like\s+to\s+change\s+these\s+options|enable\s+cheats", full_text, re.IGNORECASE):
+    if re.search(r"Would\s+you\s+like\s+to\s+change\s+these\s+options|enable\s+cheats|Activate\s+Christmas", full_text, re.IGNORECASE):
         return "n", "no_opt:n"
 
     for raw in rows:
@@ -216,6 +271,8 @@ def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
         score = 0
         if any(k in low for k in ("quit", "exit", "return to prev", "return to dos", "return to main", "readme", "manual", "setup", "config", "transfer", "hacked")):
             score -= 100
+        if "cd music" in low or "cd audio" in low:
+            score += 22
         if any(k in low for k in ("soundblaster", "sound blaster", "sb16", "sb pro", "sbpro", "sb ", "adlib", "ad-lib")):
             score += 20
         if "cd" in re.findall(r"[a-z0-9]+", low):
@@ -303,6 +360,8 @@ class QmpVm:
         interactive: bool = False,
         cpu: str = "486",
         ram_mb: int = 32,
+        icount: int | None = None,
+        vga: str = "std,retrace=precise",
     ) -> None:
         self.vhd_path = vhd_path.resolve()
         self.pack_dir = pack_dir.resolve()
@@ -310,6 +369,8 @@ class QmpVm:
         self.interactive = interactive
         self.cpu = cpu
         self.ram_mb = ram_mb
+        self.icount = icount
+        self.vga = vga
         self.overlay_path = self.work_dir / "overlay.qcow2"
         self.imgset_log_path = self.work_dir / "imgset.jsonl"
         self.stderr_log_path = self.work_dir / "qemu_stderr.log"
@@ -361,8 +422,10 @@ class QmpVm:
             "-parallel",
             "none",
             "-vga",
-            "std",
+            self.vga,
         ]
+        if self.icount is not None:
+            cmd += ["-icount", f"shift={self.icount}"]
         if self.interactive:
             cmd += [
                 "-audiodev",
@@ -711,11 +774,13 @@ def test_single_game(
     if imgset_errors or (seen_errors and not benign_only):
         verdict = "FAIL"
     elif entered_graphics:
-        verdict = "PASS_GFX" if last_screen_info.get("nonblack_pct", 0.0) >= 1.0 else "PASS_GFX_DARK"
+        verdict = "PASS_GFX" if last_screen_info.get("nonblack_pct", 0.0) >= 1.0 else "FAIL_BLACK_SCREEN"
     elif back_at_prompt:
         verdict = "FAIL_RETURNED_TO_PROMPT"
+    elif last_screen_info.get("nonblack_pct", 0.0) < 1.0:
+        verdict = "FAIL_BLACK_SCREEN"
     else:
-        verdict = "PASS_TEXT"
+        verdict = "FAIL_STUCK_TEXT"
 
     return {
         "game": game_folder,
@@ -745,13 +810,16 @@ def _worker_run(
     wait_s: float,
     print_lock: threading.Lock,
     go_map: dict[str, str] | None = None,
+    icount: int | None = None,
+    cpu: str = "486",
+    vga: str = "std,retrace=precise",
 ) -> list[dict[str, Any]]:
     work_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"ao486-w{worker_id}-"))
-    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False)
+    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, icount=icount, vga=vga)
     results: list[dict[str, Any]] = []
     try:
         vm.start()
-        vm.boot_to_dos_prompt()
+        vm.boot_to_dos_prompt(timeout_s=65.0 if icount is not None else 35.0)
         vm.save_snapshot("dos_ready")
         with print_lock:
             print(f"[worker {worker_id}] DOS snapshot ready; testing {len(games_slice)} game(s)...", flush=True)
@@ -766,9 +834,9 @@ def _worker_run(
                 except Exception as exc:
                     # Restart VM cleanly if QEMU crashed or PS/2 keyboard wedged after loadvm
                     vm.close()
-                    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False)
+                    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, icount=icount, vga=vga)
                     vm.start()
-                    vm.boot_to_dos_prompt()
+                    vm.boot_to_dos_prompt(timeout_s=65.0 if icount is not None else 35.0)
                     vm.save_snapshot("dos_ready")
                     if attempt == 1:
                         res = {
@@ -823,6 +891,9 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=1, help="Number of parallel QEMU sandbox workers")
     ap.add_argument("--out", default="/tmp/ao486-sandbox-report", help="Output report & screenshots dir")
     ap.add_argument("--wait", type=float, default=15.0, help="Base seconds to wait per game launch")
+    ap.add_argument("--icount", type=int, default=None, help="Optional QEMU -icount shift=N for 486-speed-sensitive games")
+    ap.add_argument("--cpu", default="486", help="QEMU CPU model (default: 486)")
+    ap.add_argument("--vga", default="std,retrace=precise", help="QEMU -vga option (default: std,retrace=precise)")
     ap.add_argument("--verify-cd", default="", help="Quick IMGSET + CHKDRV + DIR D: check path")
     args = ap.parse_args()
 
@@ -889,11 +960,11 @@ def main() -> int:
         print_lock = threading.Lock()
         all_results: list[dict[str, Any]] = []
         if workers == 1:
-            all_results = _worker_run(0, backing_vhd, pack_dir, out_dir, slices[0], len(games), args.wait, print_lock, go_map)
+            all_results = _worker_run(0, backing_vhd, pack_dir, out_dir, slices[0], len(games), args.wait, print_lock, go_map, args.icount, args.cpu, args.vga)
         else:
             with ThreadPoolExecutor(max_workers=workers) as pool:
                 futs = [
-                    pool.submit(_worker_run, wid, backing_vhd, pack_dir, out_dir, sl, len(games), args.wait, print_lock, go_map)
+                    pool.submit(_worker_run, wid, backing_vhd, pack_dir, out_dir, sl, len(games), args.wait, print_lock, go_map, args.icount, args.cpu, args.vga)
                     for wid, sl in enumerate(slices)
                 ]
                 for fut in as_completed(futs):
