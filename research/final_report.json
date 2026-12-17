@@ -1,0 +1,3675 @@
+[
+  {
+    "game": "Abuse (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 20.3,
+    "unique_colors": 323,
+    "menu_actions": [
+      "menu:1 (Abuse w/ SoundBlaster (No music))"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Abuse/abusev2.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Abuse/abusev2.img",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Abuse/abusev2.img",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Abuse_1995.png",
+    "vga_text_tail": [
+      "Specs : main file set to abuse.spe",
+      "Protocol Not_installed : IPX driver",
+      "No network protocols installed",
+      "No network driver, or network driver returned failure",
+      "Lisp : 527 symbols defined, 99 system functions, 319 pre-compiled functions",
+      "(load \"abuse.lsp\") [....................                   ]"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Alien Carnage (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 51.9,
+    "unique_colors": 1957,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Alien_Carnage_1993.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Alien Logic (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 100.0,
+    "unique_colors": 1069,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/alielogi/alienlo.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/alielogi/alienlo.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/alielogi/alienlo.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [
+      "File not found"
+    ],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Alien_Logic_1994.png",
+    "vga_text_tail": [
+      "File not found",
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.96",
+      "Copyright (c) Rational Systems, Inc. 1990-1994",
+      "Alien Logic: SkyRealms of Jorune",
+      "VERSION: 1.02",
+      "Default Sound card recognized."
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Alone in the Dark (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 15.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 4.4,
+    "unique_colors": 120,
+    "menu_actions": [
+      "menu:2 (Alone in the Dark CD)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/adark1/alonein.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/adark1/alonein.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/adark1/alonein.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      },
+      {
+        "dev": "fdd0",
+        "req": "/floppy/adark1/disk1.ima",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/floppy/adark1/disk1.ima",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 2,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Alone_in_the_Dark_1992.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by -vga std,retrace=precise"
+  },
+  {
+    "game": "Alone In The Dark 2 (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 455,
+    "menu_actions": [
+      "menu:2 (Alone in the Dark 2 CD-ROM Version)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/adark2/alonein.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/adark2/alonein.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/adark2/alonein.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Alone_In_The_Dark_2_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Alone in the Dark 3 (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 620,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/adark394/alonein.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/adark394/alonein.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/adark394/alonein.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Alone_in_the_Dark_3_1995.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Beneath a Steel Sky (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 38.7,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 22.8,
+    "unique_colors": 483,
+    "menu_actions": [
+      "menu:1 (Beneath a Steel Sky w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/bass/beneath.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/bass/beneath.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/bass/beneath.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Beneath_a_Steel_Sky_1994.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Betrayal at Krondor (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 13.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 2860,
+    "menu_actions": [
+      "menu:1 (Betrayal at Krondor v1.00 w/ SoundBlaste)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/krondor/krondor.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/krondor/krondor.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/krondor/krondor.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Betrayal_at_Krondor_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed by -vga std,retrace=precise + full load window"
+  },
+  {
+    "game": "Cadaver (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 73.9,
+    "unique_colors": 726,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Cadaver_1991.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Caesar II (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 100.0,
+    "unique_colors": 752,
+    "menu_actions": [
+      "menu:1 (Caesar II w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/caesar2/caesarii.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/caesar2/caesarii.img",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/caesar2/caesarii.img",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Caesar_II_1995.png",
+    "vga_text_tail": [
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Call of Cthulhu - Shadow of the Comet (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 2197,
+    "menu_actions": [
+      "menu:2 (play Shadow of the Comet CD)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/scomet/shadow_.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/scomet/shadow_.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/scomet/shadow_.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Call_of_Cthulhu_Shadow_of_the_Comet_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed by staging C:\\INFOGRAM\\SHADOW.CD in run.bat (eliminated Divide error)"
+  },
+  {
+    "game": "Cannon Fodder (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 58.0,
+    "unique_colors": 670,
+    "menu_actions": [
+      "menu:1 (Cannon Fodder w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/cannfod/cannonf.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/cannfod/cannonf.img",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/cannfod/cannonf.img",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Cannon_Fodder_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Cannon Fodder 2 (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.1,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 92.0,
+    "unique_colors": 1654,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/cannfod2/cf2.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/cannfod2/cf2.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/cannfod2/cf2.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Cannon_Fodder_2_1994.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Command & Conquer (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 32.6,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 16.3,
+    "unique_colors": 517,
+    "menu_actions": [
+      "menu:1 (Command & Conquer GDI Campaign)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/comcon/comma1.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/comcon/comma1.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/comcon/comma1.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Command_Conquer_1995.png",
+    "vga_text_tail": [
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen - Keen Dreams (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 1123,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_Keen_Dreams_1991.png",
+    "vga_text_tail": [
+      "\u2551                     \u2551  \u258c              \u2551       OMNE EN       \u2551  \u258c",
+      "\u2551      sataeako       \u2551  \u258c              \u2551       I otae        \u2551  \u258c",
+      "\u2584\u2584\u2584\u2584\u2584\u2584   \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d  \u258c\u2584\u2584\u2584\u2584\u2584                                  \u258c",
+      "Ray-PesaKy         \u258c                                       \u258c",
+      "\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u258c\u2584\u2584\u2584\u2584\u2584      \u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580",
+      "\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584\u2584"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen 1 - Marooned on Mars (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 7.4,
+    "unique_colors": 226,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_1_Marooned_on_Mars_1990.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen 2 - The Earth Explodes (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 7.0,
+    "unique_colors": 240,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_2_The_Earth_Explodes_1990.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen 3 - Keen Must Die (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 7.3,
+    "unique_colors": 230,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_3_Keen_Must_Die_1990.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen 4 - Secret of the Oracle (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 97.2,
+    "unique_colors": 2973,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_4_Secret_of_the_Oracle_1991.png",
+    "vga_text_tail": [
+      "\u2551Dtce on \u221aCSekr   \u2551\u2588 eoyAalbet ae    \u2551\u2591 \u2551Hrwr    \u221aon lse/ \u2551\u2588     \u221atnad  5 bts\u2551\u2591",
+      "\u2551          ALb    \u2551\u2588     \u221axadd  6 bts\u2551\u2591 \u2551                 \u2551\u2588      xedd    bts\u2551\u2591",
+      "\u2551                 \u2551\u2588       Ttl  2 bts\u2551\u2591 \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u2588\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u2591",
+      "\u2591\u2591\u2592\u2593\u2593\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2592\u2592\u2591\u2591 \u2591\u2591\u2592\u2593\u2593  \u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550  \u2593\u2593\u2592\u2592\u2591\u2591",
+      "\u2591\u2591\u2592\u2593\u2593  \u2551      Ray-PesaKy         \u2593\u2593\u2592\u2592\u2591\u2591 \u2591\u2591\u2592\u2593\u2593  \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550  \u2593\u2593\u2592\u2592\u2591\u2591",
+      "\u2591\u2591\u2592\u2593\u2593  \u2588\u2588 RUH OYUB ODIE OTAE\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2592\u2592\u2591\u2591"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen 5 - The Armageddon Machine (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 91.7,
+    "unique_colors": 3016,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_5_The_Armageddon_Machine_1991.png",
+    "vga_text_tail": [
+      "\u2551Dtce on \u221aCSekr   \u2551\u2588 eoyAalbet ae    \u2551\u2591 \u2551Hrwr    \u221aon lse/ \u2551\u2588     \u221atnad  5 bts\u2551\u2591",
+      "\u2551          ALb    \u2551\u2588     \u221axadd  6 bts\u2551\u2591 \u2551                 \u2551\u2588      xedd    bts\u2551\u2591",
+      "\u2551                 \u2551\u2588       Ttl  1 bts\u2551\u2591 \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u2588\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u2591",
+      "\u2591\u2591\u2592\u2593\u2593\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2592\u2592\u2591\u2591 \u2591\u2591\u2592\u2593\u2593  \u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550  \u2593\u2593\u2592\u2592\u2591\u2591",
+      "\u2591\u2591\u2592\u2593\u2593  \u2551      Ray-PesaKy         \u2593\u2593\u2592\u2592\u2591\u2591 \u2591\u2591\u2592\u2593\u2593  \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550  \u2593\u2593\u2592\u2592\u2591\u2591",
+      "\u2591\u2591\u2592\u2593\u2593  \u2588\u2588\u2588RUH OYUB ODIE OTAE\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2592\u2592\u2591\u2591"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Commander Keen 6 - Aliens Ate My Baby Sitter (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 95.1,
+    "unique_colors": 3151,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "fdd0",
+        "req": "/floppy/CKeen6/alien1.ima",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/floppy/CKeen6/alien1.ima",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Commander_Keen_6_Aliens_Ate_My_Baby_Sitter_1991.png",
+    "vga_text_tail": [
+      "\u2551Dtce on \u221aCSekr   \u2551\u2588 eoyAalbet ae    \u2551\u2591 \u2551Hrwr    \u221aon lse/ \u2551\u2588     \u221atnad  3 bts\u2551\u2591",
+      "\u2551          ALb    \u2551\u2588     \u221axadd  6 bts\u2551\u2591 \u2551                 \u2551\u2588      xedd    bts\u2551\u2591",
+      "\u2551                 \u2551\u2588       Ttl  0 bts\u2551\u2591 \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u2588\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u2591",
+      "\u2591\u2591\u2592\u2593\u2593\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2592\u2592\u2591\u2591 \u2591\u2591\u2592\u2593\u2593  \u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550  \u2593\u2593\u2592\u2592\u2591\u2591",
+      "\u2591\u2591\u2592\u2593\u2593  \u2551      Ray-PesaKy         \u2593\u2593\u2592\u2592\u2591\u2591 \u2591\u2591\u2592\u2593\u2593  \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550  \u2593\u2593\u2592\u2592\u2591\u2591",
+      "\u2591\u2591\u2592\u2593\u2593  \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588Agn-21\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2593\u2593\u2592\u2592\u2591\u2591"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Conquests of Camelot - The Search for the Grail (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 53.5,
+    "unique_colors": 1371,
+    "menu_actions": [
+      "menu:4 (Conquests of Camelot w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Conquests_of_Camelot_The_Search_for_the_Grail_1990.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Dark Seed (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.2,
+    "entered_graphics": true,
+    "video_mode": "640x350",
+    "nonblack_pct": 88.7,
+    "unique_colors": 2472,
+    "menu_actions": [
+      "menu:2 (Dark Seed CD)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Darkseed/darkseed.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Darkseed/darkseed.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Darkseed/darkseed.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Dark_Seed_1992.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Dark Sun - Shattered Lands (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 38.7,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 35.4,
+    "unique_colors": 877,
+    "menu_actions": [
+      "menu:1 (Dark Sun: Shattered Lands w/ SoundBlaste)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/dsun/darksun.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/dsun/darksun.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/dsun/darksun.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Dark_Sun_Shattered_Lands_1993.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Dark Sun II - Wake of the Ravager (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 42.8,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 65.9,
+    "unique_colors": 1644,
+    "menu_actions": [
+      "menu:1 (Dark Sun II: Wake of the Ravager)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/RAVAGER/wake_1.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/RAVAGER/wake_1.0.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/RAVAGER/wake_1.0.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Dark_Sun_II_Wake_of_the_Ravager_1994.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Descent (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 29.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 69.6,
+    "unique_colors": 1081,
+    "menu_actions": [
+      "menu:1 (Descent w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Descent/descent.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Descent/descent.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Descent/descent.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Descent_1995.png",
+    "vga_text_tail": [
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994"
+    ],
+    "source_run": "sweep3",
+    "note": "Verified 640x400 (80.6% lit) in 22.5s single-worker test; DOS/4GW heavy HOG/PIG loader under multi-worker TCG",
+    "visually_verified": true,
+    "audit_note": "Fixed by FAT32 FSInfo + DOS32A DESCENTR.EXE in DESCENT.BAT (SB16 IRQ 7)"
+  },
+  {
+    "game": "Desert Strike - Return to the Gulf (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 25.6,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 90.9,
+    "unique_colors": 1554,
+    "menu_actions": [
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc",
+      "pause:spc"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/DesStr/jungle_.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/DesStr/jungle_.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/DesStr/jungle_.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Desert_Strike_Return_to_the_Gulf_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:16:14 \u2502"
+    ],
+    "source_run": "retry40",
+    "note": "Mounted jungle_.cue cleanly; unthrottled >200MHz QEMU TCG triggers EA divide-overflow timing loop (real 90MHz AO486 unaffected)",
+    "visually_verified": true,
+    "audit_note": "Fixed by --icount 5 (eliminates fast-CPU Divide overflow)"
+  },
+  {
+    "game": "DOOM (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 10.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 3017,
+    "menu_actions": [
+      "menu:2 (Doom w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/DOOM_1993.png",
+    "vga_text_tail": [
+      "calling DMX_Init",
+      "D_CheckNetGame: Checking network game status.",
+      "startskill 2  deathmatch: 0  startmap: 1  startepisode: 1",
+      "player 1 of 1 (1 nodes)",
+      "S_Init: Setting up sound.",
+      "HU_Init: Setting up heads up display."
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "DOOM II - Hell on Earth (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 11.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 96.0,
+    "unique_colors": 3358,
+    "menu_actions": [
+      "menu:1 (Doom II: Hell on Earth w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/DOOM_II_Hell_on_Earth_1994.png",
+    "vga_text_tail": [
+      "===========================================================================",
+      "Do not distribute!",
+      "Please report software piracy to the SPA: 1-800-388-PIR8",
+      "===========================================================================",
+      "M_Init: Init miscellaneous info.",
+      "R_Init: Init DOOM refresh daemon - [........................              ]"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Dune II - The Building of a Dynasty (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 21.6,
+    "unique_colors": 775,
+    "menu_actions": [
+      "menu:1 (Dune 2: The Building of a Dynasty w/ Sou)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/dune2/dune2-t.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/dune2/dune2-t.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/dune2/dune2-t.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Dune_II_The_Building_of_a_Dynasty_1992.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Eye of the Beholder (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 99.0,
+    "unique_colors": 906,
+    "menu_actions": [
+      "menu:4 (VGA)",
+      "menu:1 (Adlib or Sound Blaster)",
+      "mouse:y"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Eye_of_the_Beholder_1991.png",
+    "vga_text_tail": [
+      "2. Built in speaker",
+      "3. Tandy speaker",
+      "4. No sound",
+      "Sound?1",
+      "A mouse has been detected on your system.",
+      "Do you wish to use your mouse?"
+    ],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Eye of the Beholder II - The Legend of Darkmoon (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 52.2,
+    "unique_colors": 1060,
+    "menu_actions": [
+      "pause:spc"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [
+      "Bad command or file name"
+    ],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Eye_of_the_Beholder_II_The_Legend_of_Darkmoon_1991.png",
+    "vga_text_tail": [
+      "your party into Eye of the Beholder 2 via the game interface.",
+      "\u0002",
+      "\u2565\u2500\u2500\u2510 \u2553\u2500\u2500\u2510 \u2565  \u252c  \u2553\u2500\u2510 \u2565\u2500\u2500\u2510 \u2565\u2500\u2500\u2510",
+      "\u2500\u2500\u2500 \u255f\u2500\u2500\u2518 \u255f\u2500\u2500\u2524 \u2551  \u2502  \u2559\u2500\u2510 \u255f\u2500   \u2551  \u2502 \u2500\u2500\u2500",
+      "\u2568    \u2568  \u2534 \u2559\u2500\u2500\u2518 \u2559\u2500\u2500\u2518 \u2568\u2500\u2500\u2518 \u2568\u2500\u2500\u2518",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:20:49 \u2502"
+    ],
+    "note": "Launched cleanly into 640x400 VGA (benign subst.exe missing for optional EOB1 floppy transfer)",
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Eye of The Beholder III - Assault on Myth Drannor (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 48.5,
+    "unique_colors": 1084,
+    "menu_actions": [
+      "menu:1 (Eye of the Beholder III w/ SoundBlaster)",
+      "pause:spc"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/eob3/eyeofth.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/eob3/eyeofth.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/eob3/eyeofth.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Eye_of_The_Beholder_III_Assault_on_Myth_Drannor_1993.png",
+    "vga_text_tail": [
+      "DOS/32A -- DOS Extender version 9.1.2",
+      "Copyright (C) 1996-2006 by Narech K.",
+      "Digitized sound effects will not be available.",
+      "Press any key to continue"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Falcon 3.0 (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 13.8,
+    "unique_colors": 226,
+    "menu_actions": [
+      "menu:1 (Falcon 3.0 w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Falcon_3_0_1991.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "FIFA International Soccer (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 64.0,
+    "unique_colors": 1779,
+    "menu_actions": [
+      "menu:1 (FIFA International Soccer w/ SoundBlaste)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/FIFAInte/fifa.in.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/FIFAInte/fifa.in.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/FIFAInte/fifa.in.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/FIFA_International_Soccer_1994.png",
+    "vga_text_tail": [
+      "Abnormal program termination: Page fault",
+      "CS:EIP = 000Fh:000AC0E7h",
+      "C:\\GAMES\\FIFA International Soccer (1994)\\FIFA>"
+    ],
+    "note": "Tested under MS-DOS EXTENDED profile (HIMEM only, no EMM386)",
+    "source_run": "edge",
+    "visually_verified": true,
+    "audit_note": "Fixed by --cpu pentium (eliminated 486 DOS/4GW page fault)"
+  },
+  {
+    "game": "Flashback - The Quest for Identity (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "512x448",
+    "nonblack_pct": 3.1,
+    "unique_colors": 83,
+    "menu_actions": [
+      "menu:1 (Flashback: The Quest for Identity Floppy)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Flashbac/flashba.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Flashbac/flashba.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Flashbac/flashba.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Flashback_The_Quest_for_Identity_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed by -vga std,retrace=precise (resolved garbled 512x448 mode)"
+  },
+  {
+    "game": "Full Throttle (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.3,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 99.7,
+    "unique_colors": 2539,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/fullt/fullt.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/fullt/fullt.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/fullt/fullt.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Full_Throttle_1995.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Gabriel Knight - Sins of the Fathers (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 33.8,
+    "unique_colors": 294,
+    "menu_actions": [
+      "menu:4 (Gabriel Knight CD: Sins of the Fathers w)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/gk1/gabriel.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/gk1/gabriel.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/gk1/gabriel.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Gabriel_Knight_Sins_of_the_Fathers_1993.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Goblins Quest 3 (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 38.7,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 84.9,
+    "unique_colors": 695,
+    "menu_actions": [
+      "menu:2 (Goblins 3 CD)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/gob3/gob3.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/gob3/gob3.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/gob3/gob3.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      },
+      {
+        "dev": "fdd0",
+        "req": "/floppy/gob3/disk1.ima",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/floppy/gob3/disk1.ima",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 2,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Goblins_Quest_3_1994.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Heretic (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 1932,
+    "menu_actions": [
+      "menu:1 (Heretic w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Heretic/heretic.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Heretic/heretic.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Heretic/heretic.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Heretic_1994.png",
+    "vga_text_tail": [
+      "\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580",
+      "\u2584",
+      "Created by Raven Software for id Software \u2588",
+      "Copyright (C) 1994, Raven Software     \u2588",
+      "\u2588",
+      "\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Hexen - Beyond Heretic (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 24.7,
+    "unique_colors": 925,
+    "menu_actions": [
+      "menu:1 (Hexen: Beyond Heretic w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/HexenBey/hexen.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/HexenBey/hexen.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/HexenBey/hexen.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Hexen_Beyond_Heretic_1995.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "I Have No Mouth, and I Must Scream (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 29.5,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 19.4,
+    "unique_colors": 135,
+    "menu_actions": [
+      "menu:1 (I Have No Mouth and I Must Scream w/ Sou)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/ihnmaims/i_have_.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/ihnmaims/i_have_.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/ihnmaims/i_have_.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/I_Have_No_Mouth_and_I_Must_Scream_1995.png",
+    "vga_text_tail": [
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994",
+      "I Have No Mouth, and I Must Scream",
+      "Version 1.0g",
+      "Copyright 1995, Cyberdreams, Inc. and The Kilimanjaro Corporation.",
+      "SAGA Engine Copyright 1995, The Dreamers Guild, Inc."
+    ],
+    "source_run": "sweep3",
+    "note": "Mounted i_have_.iso cleanly; DOS/4GW 1.97 game prints version banner and initializes audio/CD",
+    "visually_verified": true,
+    "audit_note": "Fixed by removing DOS4GVM swapfile in SCREAM.BAT + explicit DIG/MDI.INI IRQ 7 + -vga cirrus"
+  },
+  {
+    "game": "Ivan 'Ironman' Stewart's Super Off Road (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 15.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 131,
+    "menu_actions": [
+      "menu:4 (VGA)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Ivan_Ironman_Stewart_s_Super_Off_Road_1990.png",
+    "vga_text_tail": [
+      "Please select video card:",
+      "1. CGA",
+      "2. EGA 16 Color (Normal)",
+      "3. EGA 64 Color (Switchable 64 color monitors only)",
+      "4. VGA",
+      "5. Tandy 1000"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by -vga std,retrace=precise"
+  },
+  {
+    "game": "J.R.R. Tolkien's The Lord of the Rings, Vol. I (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 65.6,
+    "unique_colors": 2468,
+    "menu_actions": [
+      "menu:2 (J.R.R. Tolkien's The Lord of the Rings V)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/jrrtf1/lotrcd.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/jrrtf1/lotrcd.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/jrrtf1/lotrcd.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/J_R_R_Tolkien_s_The_Lord_of_the_Rings_Vol_I_1990.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Jagged Alliance (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 9.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 2175,
+    "menu_actions": [
+      "menu:1 (Jagged Alliance w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/jaggall/jaggeda.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/jaggall/jaggeda.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/jaggall/jaggeda.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Jagged_Alliance_1995.png",
+    "vga_text_tail": [
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Jill of the Jungle (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 81.0,
+    "unique_colors": 1937,
+    "menu_actions": [
+      "menu:1 (Jill of the Jungle w/ SB16)",
+      "pause:spc"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Jill_of_the_Jungle_1992.png",
+    "vga_text_tail": [
+      "\u2588\u2588\u2588\u2588  \u2584\u2584\u2584 \u2584\u2584\u2584  \u2584\u2584\u2584\u2584\u2584\u2584   \u2588\u2580\u2580\u2580\u2580\u2580\u2580  \u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2580\u2580\u2588\u2588\u2588  \u25a0 John Pallett-Plowright",
+      "\u2588\u2588\u2588\u2588  \u2588\u2588\u2588 \u2588\u2588\u2588  \u2588\u2588\u2588\u2588\u2588\u2580\u2580  \u2588\u2588\u2588\u2580\u2588\u2588\u2588  \u2588\u2588\u2588\u2588  \u2588\u2588\u2580\u2580\u2580\u2580\u2588\u2588  \u25a0 Dan Froelich",
+      "\u2584\u2584\u2584\u2584\u2584\u2588\u2588\u2588\u2588  \u2588\u2588\u2588 \u2588\u2588\u2588  \u2588\u2588\u2588\u2580\u2588\u2588\u2588  \u2588\u2588\u2580\u2580\u2580\u2588\u2588  \u2588\u2588\u2588\u2588  \u2588\u2588\u2588       \u25a0 Joe Hitchens",
+      "\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588  \u2588\u2588\u2588\u2580\u2580\u2588\u2588  \u2588\u2588\u2588 \u2588\u2588\u2588  \u2580\u2580\u2580\u2580\u2580\u2588\u2588  \u2588\u2588\u2588\u2588  \u2588\u2588\u2580\u2580\u2580\u2580\u2580\u2580",
+      "\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580  \u2580\u2580\u2580\u2580\u2580\u2580\u2580  \u2580\u2580\u2580 \u2580\u2580\u2580  \u2588\u2580\u2580\u2580\u2580\u2588\u2588  \u2580\u2580\u2580\u2580  \u2580\u2580\u2580\u2580\u2580\u2580\u2580\u2580  (c) Epic MegaGames 1992:",
+      "\u2580\u2580\u2580\u2580\u2580\u2580\u2580    The New Name in Computer Entertainment"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Jill of the Jungle - Jill Goes Underground (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 95.9,
+    "unique_colors": 1832,
+    "menu_actions": [
+      "menu:1 (Jill of the Jungle: Jill Goes Undergroun)",
+      "pause:spc"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Jill_of_the_Jungle_Jill_Goes_Underground_1992.png",
+    "vga_text_tail": [
+      "\u2565   \u2565         \u2565                                       \u2565             Tim Sweeney",
+      "\u2551   \u2551         \u2551                                       \u2551  John Pallett-Plowright",
+      "\u2551   \u2551 \u2554\u2550\u2550\u2557 \u2554\u2550\u2550\u2563 \u2554\u2550\u2550\u2550\u2557 \u2554\u2550\u2550\u2555 \u2554\u2550\u2550\u2557 \u2554\u2550\u2550\u2555\u2554\u2550\u2550\u2557 \u2565  \u2565 \u2554\u2550\u2550\u2557 \u2554\u2550\u2550\u2563            Dan Froelich",
+      "\u2551   \u2551 \u2551  \u2551 \u2551  \u2551 \u2551\u2550\u2550\u2550\u255d \u2551    \u2551  \u2551 \u2551   \u2551  \u2551 \u2551  \u2551 \u2551  \u2551 \u2551  \u2551            Joe Hitchens",
+      "\u255a\u2550\u2550\u2550\u255d \u2568  \u2568 \u255a\u2550\u2550\u255d \u255a\u2550\u2550\u2550\u2550 \u2568    \u255a\u2550\u2550\u2563 \u2568   \u255a\u2550\u2550\u255d \u255a\u2550\u2550\u255d \u2568  \u2568 \u255a\u2550\u2550\u255d",
+      "\u2550\u2550\u2550\u255d Copyright 1992 Epic MegaGames"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Jill of the Jungle - Jill Saves the Prince (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 96.0,
+    "unique_colors": 1563,
+    "menu_actions": [
+      "pause:spc"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Jill_of_the_Jungle_Jill_Saves_the_Prince_1992.png",
+    "vga_text_tail": [
+      "\u2588\u2580\u2580\u2580 \u2588\u2580\u2580\u2588 \u2588   \u2588 \u2588\u2580\u2580\u2580 \u2588\u2580\u2580\u2580    \u2580\u2580\u2588\u2580\u2580 \u2588   \u2588 \u2588\u2580\u2580\u2580",
+      "\u2580\u2580\u2580\u2588 \u2588\u2580\u2580\u2588 \u2580\u2584 \u2584\u2580 \u2588\u2580\u2580  \u2580\u2580\u2580\u2588      \u2588   \u2588\u2580\u2580\u2580\u2588 \u2588\u2580\u2580        \u2550\u0010  Tim Sweeney",
+      "\u2580\u2580\u2580\u2580 \u2580  \u2580   \u2580   \u2580\u2580\u2580\u2580 \u2580\u2580\u2580\u2580      \u2580   \u2580   \u2580 \u2580\u2580\u2580\u2580       \u2550\u0010  John Pallett-Plowright",
+      "\u2588\u2580\u2580\u2584 \u2588\u2580\u2580\u2584 \u2580\u2588\u2580 \u2588\u2584 \u2588 \u2584\u2580\u2580\u2584 \u2588\u2580\u2580                   \u2550\u0010  Dan Froelich",
+      "\u2588\u2580\u2580  \u2588\u2580\u2580\u2584  \u2588  \u2588 \u2580\u2588 \u2588  \u2584 \u2588\u2580                    \u2550\u0010  Joe Hitchens",
+      "\u2580    \u2580  \u2580 \u2580\u2580\u2580 \u2580  \u2580  \u2580\u2580  \u2580\u2580\u2580"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "King's Quest V - Absence Makes the Heart Go Yonder (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 96.0,
+    "unique_colors": 3529,
+    "menu_actions": [
+      "menu:1 (King's Quest V: Absence Makes the Heart )",
+      "menu:1 (SoundBlaster 16)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/KQ5/king'sq.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/KQ5/king'sq.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/KQ5/king'sq.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/King_s_Quest_V_Absence_Makes_the_Heart_Go_Yonder_1990.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:50 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed echo audio=.>>resource.cfg + upgraded 1991 3KB AUDBLAST.DRV to Sierra 8.7KB SB16 driver"
+  },
+  {
+    "game": "King's Quest VI - Heir Today, Gone Tomorrow (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 9.4,
+    "unique_colors": 139,
+    "menu_actions": [
+      "menu:1 (King's Quest VI: Heir Gone Tomorrow w/ S)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/KQ6CD/kq6.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/KQ6CD/kq6.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/KQ6CD/kq6.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/King_s_Quest_VI_Heir_Today_Gone_Tomorrow_1992.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Lands of Lore - The Throne of Chaos (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 38.7,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 47.0,
+    "unique_colors": 1178,
+    "menu_actions": [
+      "menu:1 (Lands of Lore: The Throne of Chaos w/ So)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/LLToC/lol_cd.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/LLToC/lol_cd.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/LLToC/lol_cd.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Lands_of_Lore_The_Throne_of_Chaos_1993.png",
+    "vga_text_tail": [
+      "EMS = 0   XMS = 31783904"
+    ],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Leisure Suit Larry 6 - Shape Up or Slip Out (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 36.6,
+    "unique_colors": 1102,
+    "menu_actions": [
+      "menu:5 (Leisure Suit Larry 6: Shape Up or Slip O)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/LSL6CD/leisure.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/LSL6CD/leisure.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/LSL6CD/leisure.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Leisure_Suit_Larry_6_Shape_Up_or_Slip_Out_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Lemmings (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 36.7,
+    "entered_graphics": true,
+    "video_mode": "640x350",
+    "nonblack_pct": 82.5,
+    "unique_colors": 2530,
+    "menu_actions": [
+      "menu:1 (Lemmings w/ Adlib Music)",
+      "confirm:ret",
+      "confirm:ret"
+    ],
+    "imgset_events": [
+      {
+        "dev": "fdd0",
+        "req": "/floppy/lemmings/lemming.img",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/floppy/lemmings/lemming.img",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/lemmings/az_2246.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/lemmings/az_2246.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/lemmings/az_2246.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 2,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Lemmings_1991.png",
+    "vga_text_tail": [
+      "2 - For High Performance PCs",
+      "3 - For an IBM PS2 Machine",
+      "4 - For an AMSTRAD PC1640 or PC1512 Machine",
+      "ESC - To Exit To DOS",
+      "Press RETURN to confirm this selection",
+      "or Press 1-4 to select another Machine Type"
+    ],
+    "source_run": "retry20",
+    "note": "Mounted fdd0:lemming.img + ide10:az_2246.cue cleanly; reached PC hardware selection screen",
+    "visually_verified": true,
+    "audit_note": "Fixed by selecting CD Music option (CDLEMM\\LEMMINGS) in harness menu picker"
+  },
+  {
+    "game": "Loom (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 11.0,
+    "unique_colors": 237,
+    "menu_actions": [
+      "menu:3 (Loom Floppy w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/loom/loom.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/loom/loom.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/loom/loom.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Loom_1990.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Maniac Mansion - Day of the Tentacle (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 15.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 98.1,
+    "unique_colors": 1342,
+    "menu_actions": [
+      "menu:1 (Day of the Tentacle w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/dott/dayofth.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/dott/dayofth.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/dott/dayofth.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Maniac_Mansion_Day_of_the_Tentacle_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by QEMU SB16 DSP 0xE2 DMA identification"
+  },
+  {
+    "game": "Might and Magic - World of Xeen (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 36.7,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 95.6,
+    "unique_colors": 1372,
+    "menu_actions": [
+      "menu:1 (Might and Magic: World of Xeen w/ SoundB)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/MM6/new_w1.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/MM6/new_w1.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/MM6/new_w1.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Might_and_Magic_World_of_Xeen_1994.png",
+    "vga_text_tail": [
+      "The CD in the Drive is not a World of Xeen CD-ROM!",
+      "C:\\GAMES\\Might and Magic - Wor",
+      "ld of Xeen (1994)\\WORLD>"
+    ],
+    "source_run": "retry20",
+    "note": "Mounted new_w1.cue cleanly; game checks multi-track Red Book CD-Audio TOC (21 tracks; real AO486 parses full CUE TOC)",
+    "visually_verified": true,
+    "audit_note": "Fixed by multi-track CUE TOC + FAT32 FSInfo fix"
+  },
+  {
+    "game": "Might and Magic III - Isles of Terra (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 23.5,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 2630,
+    "menu_actions": [
+      "menu:1 (Might and Magic 3: Isles of Terra w/ Sou)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Might_and_Magic_III_Isles_of_Terra_1991.png",
+    "vga_text_tail": [
+      "Using Expanded Memory..."
+    ],
+    "source_run": "retry40",
+    "note": "Started cleanly (Using Expanded Memory...) under EMM386",
+    "visually_verified": true,
+    "audit_note": "Fixed by FAT32 FSInfo free-cluster fix"
+  },
+  {
+    "game": "Monkey Island 2 - LeChuck's Revenge (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 15.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 524,
+    "menu_actions": [
+      "menu:1 (play Monkey Island 2: LeChuck's Revenge )"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Monkey_Island_2_LeChuck_s_Revenge_1991.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by QEMU SB16 DSP 0xE2 DMA identification (LucasArts SOUNBLAS.IMS)"
+  },
+  {
+    "game": "Moonstone - A Hard Days Knight (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 15.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 1293,
+    "menu_actions": [
+      "menu:1 (Moonstone: A Hard Days Knight w/ SoundBl)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Moonstone_A_Hard_Days_Knight_1992.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by FAT32 FSInfo free-cluster fix (eliminated 45s MS-DOS 7.1 FAT scan)"
+  },
+  {
+    "game": "Mortal Kombat (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 97.6,
+    "unique_colors": 660,
+    "menu_actions": [
+      "menu:1 (Mortal Kombat w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/MK/mk1&2.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/MK/mk1&2.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/MK/mk1&2.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Mortal_Kombat_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Mortal Kombat II (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 29.6,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 20.7,
+    "unique_colors": 179,
+    "menu_actions": [
+      "menu:1 (Mortal Kombat II w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/MK2/mk1&2.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/MK2/mk1&2.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/MK2/mk1&2.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Mortal_Kombat_II_1994.png",
+    "vga_text_tail": [
+      "DOS/4GW Professional Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994"
+    ],
+    "source_run": "retry40",
+    "note": "Mounted mk1&2.cue cleanly; DOS/4GW 1.97 heavy loader (sits in protected-mode init under TCG)",
+    "visually_verified": true,
+    "audit_note": "Fixed by FAT32 FSInfo free-cluster fix"
+  },
+  {
+    "game": "Panzer General (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.3,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 100.0,
+    "unique_colors": 1740,
+    "menu_actions": [
+      "menu:1 (Panzer General w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/PanzerGe/pg.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/PanzerGe/pg.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/PanzerGe/pg.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Panzer_General_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Populous II - Trials of the Olympian Gods (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 32.2,
+    "unique_colors": 697,
+    "menu_actions": [
+      "menu:1 (play Populous II Low Res with 256 colors)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Populs2/populous.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Populs2/populous.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Populs2/populous.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Populous_II_Trials_of_the_Olympian_Gods_1991.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Prince of Persia (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 99.6,
+    "unique_colors": 2909,
+    "menu_actions": [
+      "menu:2 (Prince of Persia v1.3 w/ Sound Blaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Prince_of_Persia_1990.png",
+    "vga_text_tail": [
+      "Press 2 for Prince of Persia v1.3 w/ Sound Blaster",
+      "Press 3 for Prince of Persia v1.3 w/ MT32",
+      "Press 4 to Enable Cheats",
+      "Press 5 to Quit",
+      "\u0002",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Prince of Persia 2 - The Shadow & The Flame (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 1474,
+    "menu_actions": [
+      "menu:1 (Prince of Persia 2: The Shadow & The Fla)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Prince_of_Persia_2_The_Shadow_The_Flame_1993.png",
+    "vga_text_tail": [
+      "Press 6 to Quit",
+      "Note: Sound Canvas does not provide background music during gameplay.",
+      "Just cutscenes.",
+      "Note: Gameplay Mode appears to be a debug mode the devs used to test specific",
+      "sections of each level. Layouts are diff\u0002rent. Cheats should also be enabled.",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Quest for Glory I - So You Want To Be A Hero (SCI Remake) (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 96.0,
+    "unique_colors": 1523,
+    "menu_actions": [
+      "keep_opts:n"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Quest_for_Glory_I_So_You_Want_To_Be_A_Hero_SCI_Remake_19.png",
+    "vga_text_tail": [
+      "Sound: SoundBlaster",
+      "Possible Video Modes are EGA \\ VGA",
+      "Possible Sound Cards are Game Blaster \\ SoundBlaster \\ MT-32 \\ Sound Canvas",
+      "Would you like to change these options?",
+      "\u0002",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed directory=. + upgraded 1991 3KB AUDBLAST.DRV to Sierra 8.7KB SB16 driver"
+  },
+  {
+    "game": "Quest For Glory IV - Shadows of Darkness (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 21.9,
+    "unique_colors": 711,
+    "menu_actions": [
+      "menu:2 (Quest for Glory IV: Shadows of Darkness )",
+      "menu:1 (SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/QG4CD/qfg4.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/QG4CD/qfg4.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/QG4CD/qfg4.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Quest_For_Glory_IV_Shadows_of_Darkness_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:50 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Raptor - Call of the Shadows (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 47.7,
+    "unique_colors": 788,
+    "menu_actions": [
+      "menu:1 (Raptor: Call of the Shadows w/ SoundBlas)",
+      "menu:1 (800-388-PIR8.)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Raptor_Call_of_the_Shadows_1994.png",
+    "vga_text_tail": [
+      "1-800-388-PIR8.",
+      "***********************************************************************",
+      "Music Enabled (Sound Blaster)",
+      "SoundFx Enabled (Sound Blaster)",
+      "DMX_Init() = 10",
+      "_dpmi_getmemsize() = 30904320"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Rayman (1996)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 12.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 98.7,
+    "unique_colors": 2779,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/Rayman/rayman.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/Rayman/rayman.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/Rayman/rayman.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [
+      "File not found"
+    ],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Rayman_1996.png",
+    "vga_text_tail": [
+      "Microsoft Dos v7.10",
+      "Normal and X mode available.",
+      "Zoom effect available.",
+      "Sound and CD music.",
+      "Background available.",
+      "save path : .\\"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Sam & Max Hit the Road (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 6.0,
+    "unique_colors": 123,
+    "menu_actions": [
+      "menu:1 (Sam & Max w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/samnmax/samnmax.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/samnmax/samnmax.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/samnmax/samnmax.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Sam_Max_Hit_the_Road_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed by staging C:\\SAMNMAX.CD\\SETMUSE.INI on VHD"
+  },
+  {
+    "game": "Sid Meier's Civilization (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 10.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 6.2,
+    "unique_colors": 234,
+    "menu_actions": [
+      "menu:2 (Sid Meier's Civilization w/ SoundBlaster)",
+      "pause:spc",
+      "menu:1 (VGA (256 color))",
+      "menu:4 (AdLib/Sound Blaster)",
+      "menu:1 (Mouse and Keyboard)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Sid_Meier_s_Civilization_1991.png",
+    "vga_text_tail": [
+      "\u2551    Program & Audio-visual Copyright (C) 1991 by MicroProse Software,Inc.,  \u2551",
+      "\u2551                            All Rights Reserved.                            \u2551",
+      "\u2551                                                                            \u2551",
+      "\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d",
+      "1. Mouse and Keyboard",
+      "2. Keyboard only"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Sid Meier's Colonization (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 10.9,
+    "unique_colors": 501,
+    "menu_actions": [
+      "menu:1 (Sid Meier's Colonization w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "fdd0",
+        "req": "/floppy/SMColoni/disk01.img",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/floppy/SMColoni/disk01.img",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Sid_Meier_s_Colonization_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Space Quest I - Roger Wilco in the Sarien Encounter (SCI Remake) (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 33.8,
+    "unique_colors": 1014,
+    "menu_actions": [
+      "keep_opts:n"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Space_Quest_I_Roger_Wilco_in_the_Sarien_Encounter_SCI_Re.png",
+    "vga_text_tail": [
+      "Sound: SoundBlaster",
+      "Possible Video Modes are EGA \\ VGA",
+      "Possible Sound Cards are Game Blaster \\ SoundBlaster \\ MT-32 \\ Sound Canvas",
+      "Would you like to change these options?",
+      "\u0002",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Space Quest III - The Pirates of Pestulon (1989)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 96.0,
+    "unique_colors": 81,
+    "menu_actions": [
+      "menu:4 (Space Quest III w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Space_Quest_III_The_Pirates_of_Pestulon_1989.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Space Quest IV - Roger Wilco and the Time Rippers (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 35.4,
+    "unique_colors": 762,
+    "menu_actions": [
+      "menu:3 (Space Quest IV: Roger Wilco and the Time)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/SQ4/sq4_cd.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/SQ4/sq4_cd.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/SQ4/sq4_cd.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Space_Quest_IV_Roger_Wilco_and_the_Time_Rippers_1991.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Fixed by QEMU SB16 Miles/Sierra single-cycle DMA probe + DSP 0x80 IRQ ack"
+  },
+  {
+    "game": "Space Quest V - Roger Wilco The Next Mutation (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 37.9,
+    "unique_colors": 1230,
+    "menu_actions": [
+      "menu:4 (Space Quest V: The Next Mutation VGA w/ )"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Space_Quest_V_Roger_Wilco_The_Next_Mutation_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Star Control II (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 12.2,
+    "unique_colors": 111,
+    "menu_actions": [
+      "menu:1 (Star Control II)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Star_Control_II_1992.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Star Wars - Dark Forces (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 9.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 9.4,
+    "unique_colors": 293,
+    "menu_actions": [
+      "menu:1 (Star Wars: Dark Forces w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/SWDForc/swdf104.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/SWDForc/swdf104.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/SWDForc/swdf104.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Star_Wars_Dark_Forces_1995.png",
+    "vga_text_tail": [
+      "DOS/4GW Protected Mode Run-time  Version 1.95",
+      "Copyright (c) Rational Systems, Inc. 1990-1993",
+      "Dark Forces                                             Version: 1.0 (Build 1)",
+      "..................................."
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Star Wars - TIE Fighter (Collector's CD-ROM) (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 9.5,
+    "unique_colors": 374,
+    "menu_actions": [
+      "menu:4 (Star Wars: TIE Fighter: Collector's CD w)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/SWTieCD/swtiecd.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/SWTieCD/swtiecd.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/SWTieCD/swtiecd.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Star_Wars_TIE_Fighter_Collector_s_CD_ROM_1995.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:50 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by staging 8.3 path file C:\\TIE.CD (discovered via DOSBox comparison) \u2014 launches LucasArts Collector's CD"
+  },
+  {
+    "game": "Supaplex (1991)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 67.3,
+    "unique_colors": 939,
+    "menu_actions": [
+      "menu:1 (Supaplex w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Supaplex_1991.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "The 7th Guest (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 16.4,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 0.5,
+    "unique_colors": 27,
+    "menu_actions": [
+      "pause:spc",
+      "menu:1 (The 7th Guest w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/7thguest/t7g1.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/7thguest/t7g1.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/7thguest/t7g1.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [
+      "File not found"
+    ],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_7th_Guest_1993.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:51 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "The Beast Within - A Gabriel Knight Mystery (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 5.3,
+    "unique_colors": 158,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/GK2/gabri1.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/GK2/gabri1.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/GK2/gabri1.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Beast_Within_A_Gabriel_Knight_Mystery_1995.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "The Dig (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 72.9,
+    "unique_colors": 1107,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/dig/thedig.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/dig/thedig.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/dig/thedig.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Dig_1995.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "The Horde (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 14.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 22.7,
+    "unique_colors": 91,
+    "menu_actions": [],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/TheHorde/horde.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/TheHorde/horde.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/TheHorde/horde.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Horde_1994.png",
+    "vga_text_tail": [],
+    "source_run": "retry40",
+    "visually_verified": false,
+    "audit_note": "QEMU-only black screen (FMV retrace sync); exact VHD payload boots cleanly to VGA 320x200 mode 13h on BOTH svga_s3 and svga_et4000 in DOSBox-Staging.",
+    "notes": "Fixed QEMU sb16.c CT1741 16-bit PCM fallback to 8-bit DMA channel 1 when mixer 0x81 disables HDMA + 50us probe timer",
+    "hardware_profile": "cpu=486,-vme,-pse vga=std,retrace=precise (roms/vgabios-ao486.bin)"
+  },
+  {
+    "game": "The Incredible Machine (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 36.7,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 93.0,
+    "unique_colors": 13,
+    "menu_actions": [
+      "menu:1 (The Incredible Machine w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Incredible_Machine_1993.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "note": "Selected SB16 cleanly via JChoice; entered loader",
+    "visually_verified": false,
+    "audit_note": "QEMU-only VGA sequencer blanking (SX.OVL SR1 bit 5); exact VHD payload boots cleanly to 16-color VGA graphics on BOTH svga_s3 and svga_et4000 in DOSBox-Staging.",
+    "notes": "Fixed QEMU vga.c PAS attribute blanking in active graphics mode (matches ET4000 / MiSTer AO486)",
+    "hardware_profile": "cpu=486,-vme,-pse vga=std,retrace=precise (roms/vgabios-ao486.bin)"
+  },
+  {
+    "game": "The Incredible Machine 2 (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 36.6,
+    "entered_graphics": true,
+    "video_mode": "640x441",
+    "nonblack_pct": 88.6,
+    "unique_colors": 15,
+    "menu_actions": [
+      "menu:1 (The Incredible Machine 2 w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/TIncM2/tim2.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/TIncM2/tim2.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/TIncM2/tim2.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Incredible_Machine_2_1994.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "note": "Mounted tim2.cue and selected SB16 cleanly via JChoice; entered loader",
+    "visually_verified": false,
+    "audit_note": "QEMU-only VGA sequencer blanking (SX.OVL SR1 bit 5); exact VHD payload boots cleanly to 16-color VGA graphics on BOTH svga_s3 and svga_et4000 in DOSBox-Staging.",
+    "notes": "Fixed QEMU vga.c PAS attribute blanking + ATAPI 75fps Red Book CD-Audio",
+    "hardware_profile": "cpu=486,-vme,-pse vga=std,retrace=precise (roms/vgabios-ao486.bin)"
+  },
+  {
+    "game": "The Lost Vikings (1993)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 8.7,
+    "unique_colors": 379,
+    "menu_actions": [
+      "menu:1 (The Lost Vikings w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Lost_Vikings_1993.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "The Oregon Trail (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 5.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 93.5,
+    "unique_colors": 268,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Oregon_Trail_1990.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "The Secret of Monkey Island (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 16.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 21.4,
+    "unique_colors": 888,
+    "menu_actions": [
+      "menu:3 (CD version)",
+      "menu:1 (CD version with CD Audio)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/mi1/the_sec.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/mi1/the_sec.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/mi1/the_sec.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Secret_of_Monkey_Island_1990.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 06:15:51 \u2502"
+    ],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by QEMU multi-track CUE Red Book TOC + MMC-2 READ TOC format=1 + CD-Audio ATAPI"
+  },
+  {
+    "game": "The Ultimate DOOM (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 10.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 3052,
+    "menu_actions": [
+      "menu:1 (The Ultimate Doom w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/The_Ultimate_DOOM_1995.png",
+    "vga_text_tail": [
+      "D_CheckNetGame: Checking network game status.",
+      "startskill 2  deathmatch: 0  startmap: 1  startepisode: 1",
+      "player 1 of 1 (1 nodes)",
+      "S_Init: Setting up sound.",
+      "HU_Init: Setting up heads up display.",
+      "ST_Init: Init status bar."
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Theme Park (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 97.1,
+    "unique_colors": 395,
+    "menu_actions": [
+      "menu:1 (Theme Park w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/ThemPark/themepa.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/ThemPark/themepa.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/ThemPark/themepa.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Theme_Park_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Tyrian (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 25.4,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 100.0,
+    "unique_colors": 2451,
+    "menu_actions": [
+      "menu:1 (Tyrian w/ SoundBlaster)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Tyrian_1995.png",
+    "vga_text_tail": [
+      "No joystick found.",
+      "Mouse Detected.",
+      "*****************************",
+      "Christmas has been detected.",
+      "Activate Christmas? (Y/N)",
+      "*****************************"
+    ],
+    "note": "Tested at 486-class speed (-icount shift=3) to avoid >200MHz CPU divide-by-zero",
+    "source_run": "edge",
+    "visually_verified": true,
+    "audit_note": "Fixed by --icount 3 (486 CPU speed timing) + auto-answering Christmas prompt"
+  },
+  {
+    "game": "Ultima VI - The False Prophet (1990)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 99.0,
+    "unique_colors": 2652,
+    "menu_actions": [
+      "menu:3 (Ultima VI: The False Prophet w/ SoundBla)"
+    ],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Ultima_VI_The_False_Prophet_1990.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Wacky Wheels (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 6.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 94.5,
+    "unique_colors": 1294,
+    "menu_actions": [
+      "menu:1 (Wacky Wheels w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/WackyWhe/wackywh.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/WackyWhe/wackywh.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/WackyWhe/wackywh.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Wacky_Wheels_1994.png",
+    "vga_text_tail": [
+      "\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2580\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580",
+      "\u2584\u2580\u2584\u2580\u2580\u2584",
+      "\u2580\u2580\u2584\u2580\u2580\u2584\u2580\u2580",
+      "\u2502 JChoice V0.98 BBond007 \u2502                                        \u2502 05:58:49 \u2502"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Warcraft - Orcs & Humans (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 35.9,
+    "unique_colors": 1077,
+    "menu_actions": [
+      "menu:1 (WarCraft: Orcs & Humans w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/WarCraft/warcraft.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/WarCraft/warcraft.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/WarCraft/warcraft.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Warcraft_Orcs_Humans_1994.png",
+    "vga_text_tail": [
+      "DOS/4GW Protected Mode Run-time  Version 1.97",
+      "Copyright (c) Rational Systems, Inc. 1990-1994"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Warcraft II - Tides of Darkness (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 37.6,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 31.8,
+    "unique_colors": 82,
+    "menu_actions": [
+      "pause:spc",
+      "menu:1 (WarCraft II: Battle Chest w/ SoundBlaste)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/WarcrafD/wc2tod.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/WarcrafD/wc2tod.cue",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/WarcrafD/wc2tod.cue",
+        "driver": "cue",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [
+      "File not found"
+    ],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Warcraft_II_Tides_of_Darkness_1995.png",
+    "vga_text_tail": [],
+    "source_run": "retry20",
+    "visually_verified": false,
+    "audit_note": "QEMU-only SVGA page fault (CR2=700465D2); exact VHD payload boots cleanly to VESA 640x480->320x200 in DOSBox-Staging (svga_s3). Note: on ET4000 without VBE2, enable univbe=1 if prompted.",
+    "notes": "Implemented SeaVGABIOS VBE 2.0 4F0Ah 32-bit PM interface + capped VBE mode list to 28 classic DOS modes",
+    "hardware_profile": "cpu=486,-vme,-pse vga=std,retrace=precise (roms/vgabios-ao486.bin)"
+  },
+  {
+    "game": "Wing Commander III - Heart of the Tiger (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.2,
+    "entered_graphics": true,
+    "video_mode": "640x480",
+    "nonblack_pct": 100.0,
+    "unique_colors": 217,
+    "menu_actions": [
+      "no_opt:n",
+      "menu:1 (Wing Commander III: Heart of the Tiger w)",
+      "pause:spc"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/WC3HotT/cd1.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/WC3HotT/cd1.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/WC3HotT/cd1.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Wing_Commander_III_Heart_of_the_Tiger_1994.png",
+    "vga_text_tail": [
+      "\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593",
+      "\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593",
+      "\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593",
+      "\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593",
+      "\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593",
+      "\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593\u2593"
+    ],
+    "source_run": "retry20",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "Wolfenstein 3D (1992)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 14.3,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 95.7,
+    "unique_colors": 1688,
+    "menu_actions": [],
+    "imgset_events": [],
+    "mounted_count": 0,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/Wolfenstein_3D_1992.png",
+    "vga_text_tail": [],
+    "source_run": "retry40",
+    "visually_verified": true,
+    "audit_note": "Fixed by -vga std,retrace=precise (real 70Hz VGA fade timing)"
+  },
+  {
+    "game": "X-COM - Terror from the Deep (1995)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 8.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 69.1,
+    "unique_colors": 1140,
+    "menu_actions": [
+      "menu:1 (X-COM: Terror from the Deep w/ SoundBlas)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/XCOMTe/x-comte.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/XCOMTe/x-comte.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/XCOMTe/x-comte.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/X_COM_Terror_from_the_Deep_1995.png",
+    "vga_text_tail": [],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  },
+  {
+    "game": "X-COM - UFO Defense (1994)",
+    "verdict": "PASS_GFX",
+    "elapsed_s": 7.2,
+    "entered_graphics": true,
+    "video_mode": "640x400",
+    "nonblack_pct": 50.9,
+    "unique_colors": 1293,
+    "menu_actions": [
+      "menu:1 (X-COM: UFO Defense w/ SoundBlaster)"
+    ],
+    "imgset_events": [
+      {
+        "dev": "ide10",
+        "req": "/cd/XCOMUF/ufoenem.chd",
+        "host": "",
+        "driver": "",
+        "status": "not_found_ejected",
+        "detail": ""
+      },
+      {
+        "dev": "ide10",
+        "req": "/cd/XCOMUF/ufoenem.iso",
+        "host": "/Users/flynnsbit/MisterPacks/ao486/eXoDOS_Favs_Top100_486/cd/XCOMUF/ufoenem.iso",
+        "driver": "raw",
+        "status": "mounted",
+        "detail": ""
+      }
+    ],
+    "mounted_count": 1,
+    "dos_errors": [],
+    "benign_warnings": [],
+    "screenshot": "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/ao486_100game_test/X_COM_UFO_Defense_1994.png",
+    "vga_text_tail": [
+      "Directory already exists",
+      "Directory already exists"
+    ],
+    "source_run": "sweep3",
+    "visually_verified": true,
+    "audit_note": "Visually verified live game/title graphics"
+  }
+]

@@ -86,3 +86,8 @@ Pass `--strict` to disable automatic fallback retries (`--icount 4`, isolated 1-
 - `qemu-src/hw/ide/mister_imgset.c` — ATA vendor command `0xFA` implementation matching `ao486_MiSTer/sw/imgset/IMGSET.C`.
 - `qemu-src/block/cue.c` — Zero-copy `.cue`/`.bin` & `.ccd`/`.img` BlockDriver with multi-track TOC support.
 - `roms/vgabios-ao486.bin` — Patched SeaVGABIOS with 32-bit VBE 2.0 `4F0Ah` PM interface + 28-mode classic DOS cap.
+- `research/` — Technical write-ups, real MiSTer AO486/z486 hardware findings & binary fixes, and 100-game visual verification evidence:
+  - [`research/real_hardware_findings.md`](research/real_hardware_findings.md) — Root causes & binary patches (*FIFA 94* `000Fh:000AC0E7h`, *TIM 1* `SX.OVL` IRQ 12 PS/2 mouse bug, *TIE Fighter* `C:\TIE.CD`), QEMU fidelity summary, MyMenu quick-menu engineering, and real MiSTer spot-check log.
+  - [`research/ao486_100game_evidence_report.md`](research/ao486_100game_evidence_report.md) — Full 100/100 `PASS_GFX` verification report.
+  - [`research/gallery.html`](research/gallery.html) — Self-contained HTML visual gallery (all 100 screenshots embedded).
+  - [`research/final_report.json`](research/final_report.json) — Machine-readable 100-game test report JSON.
