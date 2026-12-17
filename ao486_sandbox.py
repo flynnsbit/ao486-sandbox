@@ -93,15 +93,30 @@ def prepare_direct_dos_backing(
     )
     go_map: dict[str, str] = {}
     if games:
+        # Map long folder names to FAT 8.3 short names so Gnnn.BAT works even in CLEAN DOS (no DOSLFNM)
+        short_map: dict[str, str] = {}
+        try:
+            mdir_out = subprocess.check_output([str(MDIR_BIN), "-i", img_spec, "::/GAMES"], text=True, errors="replace")
+            for ln in mdir_out.splitlines():
+                parts = ln.split()
+                if len(parts) >= 5 and parts[1] == "<DIR>":
+                    s83 = parts[0]
+                    # Long name starts after H:MM or HH:MM column
+                    m_long = re.search(r"\d{1,2}:\d{2}\s+(.+)$", ln)
+                    long_nm = m_long.group(1).strip() if m_long else s83
+                    short_map[long_nm.lower()] = s83
+        except Exception:
+            pass
         go_dir = work_root / "go_stubs"
         go_dir.mkdir(parents=True, exist_ok=True)
         bat_files: list[str] = []
         for idx, g in enumerate(games, 1):
             name = f"G{idx:03d}.BAT"
             p = go_dir / name
+            target_dir = short_map.get(g.lower(), g)
             # Always CRLF for MS-DOS 7.1 COMMAND.COM
             p.write_bytes(
-                f'@ECHO OFF\r\nC:\r\nCD "C:\\GAMES\\{g}"\r\nCALL AUTORUN.BAT\r\n'.encode("cp437", errors="replace")
+                f'@ECHO OFF\r\nC:\r\nCD "C:\\GAMES\\{target_dir}"\r\nCALL AUTORUN.BAT\r\n'.encode("cp437", errors="replace")
             )
             bat_files.append(str(p))
             go_map[g] = f"g{idx:03d}"
@@ -242,7 +257,7 @@ DOS_ERROR_PATTERNS = [
 DOS_ERROR_RE = re.compile("|".join(DOS_ERROR_PATTERNS), re.IGNORECASE)
 
 MENU_OPTION_RE = re.compile(
-    r"(?:Press\s+([1-9])\s+(?:for|to)\s+(.+)|^\s*\*?([1-9])\s*[\)\.\-:]\s*(.+))$",
+    r"(?:Press\s+([1-9])\s+(?:(?:for|to)\s+)?(.+)|^\s*\*?([1-9])\s*[\)\.\-:]\s*(.+))$",
     re.IGNORECASE,
 )
 PAUSE_PROMPT_RE = re.compile(
@@ -253,41 +268,99 @@ PAUSE_PROMPT_RE = re.compile(
 
 def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
     """Inspect VGA text rows and return (qkey, reason) if a menu/pause is waiting."""
-    options: list[tuple[int, str, str]] = []  # (score, digit, label)
+    options: list[tuple[float, str, str]] = []  # (score, digit, label)
     full_text = "\n".join(rows)
 
-    if re.search(r"Do\s+you\s+wish\s+to\s+use\s+your\s+mouse", full_text, re.IGNORECASE):
-        return "y", "mouse:y"
-    if re.search(r"Press\s+RETURN\s+to\s+confirm|Press\s+ENTER\s+to\s+confirm", full_text, re.IGNORECASE):
+    if re.search(r"Do\s+you\s+wish\s+to\s+use\s+your\s+mouse|Do\s+you\s+want\s+color\s*\(Y/N\)", full_text, re.IGNORECASE):
+        return "y", "yes_opt:y"
+    if re.search(r"Continue\?\s*\(Y/N\)|Do\s+you\s+want\s+to\s+continue", full_text, re.IGNORECASE):
+        return "y", "continue:y"
+    if re.search(
+        r"Press\s+RETURN\s+to\s+confirm|Press\s+ENTER\s+to\s+confirm|ENTER\s+to\s+validate"
+        r"|Which\s+drive\s+would\s+you\s+like|Which\s+subdirectory\s+should\s+we\s+use"
+        r"|PATH\s+OF\s+SYSTEM\s+FILES",
+        full_text,
+        re.IGNORECASE,
+    ):
         return "ret", "confirm:ret"
-    if re.search(r"Would\s+you\s+like\s+to\s+change\s+these\s+options|enable\s+cheats|Activate\s+Christmas", full_text, re.IGNORECASE):
+    if re.search(
+        r"Would\s+you\s+like\s+to\s+change\s+(?:these\s+options|this)\??|Activate\s+Christmas"
+        r"|Do\s+you\s+want\s+to\s+transfer\s+a\s+character",
+        full_text,
+        re.IGNORECASE,
+    ):
         return "n", "no_opt:n"
+    # Inline EGA/VGA adapter & sound selectors (Neverwinter Nights, World Class Leader Board)
+    m_ega = re.search(r"[\[\(]([1-9])[\]\)]\s*EGA(?:/VGA)?\b", full_text, re.IGNORECASE)
+    if m_ega and "Press " not in full_text:
+        return m_ega.group(1), f"ega_vga:{m_ega.group(1)}"
+    if re.search(r"SOUND\s+TYPE.*\[1\]\s*PC", full_text, re.IGNORECASE):
+        return "1", "sound_pc:1"
+    # Mega lo Mania control menu (M=Microsoft Mouse, then <CR> to start)
+    if "AMSTRAD MOUSE" in full_text.upper() and "PLEASE CHOOSE" in full_text.upper():
+        if "*M)" in full_text.upper():
+            return "ret", "mlm_start:ret"
+        return "m", "mouse:m"
 
+    # Parse numbered menu options BEFORE checking generic "enable cheats" Y/N prompts
+    # (e.g. Prince of Persia has "Press 4 to Enable Cheats" inside a 1-5 game menu).
     for raw in rows:
-        ln = raw.strip()
+        ln = raw.strip().strip("\u2502\u2551\u2591\u2592\u2593\u2588\u258c\u2590\u2580\u2584| ").strip()
         if not ln:
             continue
         m = MENU_OPTION_RE.search(ln)
         if not m:
-            continue
-        digit = m.group(1) or m.group(3)
-        label = (m.group(2) or m.group(4) or "").strip()
+            # Also match box-drawn menus like "│ 1 │ Play MEAN STREETS │"
+            bm = re.search(r"[\xB3|]\s*([1-9])\s*[\xB3|]\s*([^\xB3|\r\n]{3,})", ln)
+            if not bm:
+                continue
+            digit = bm.group(1)
+            label = bm.group(2).strip()
+        else:
+            digit = m.group(1) or m.group(3)
+            label = (m.group(2) or m.group(4) or "").strip()
         low = label.lower()
 
-        score = 0
-        if any(k in low for k in ("quit", "exit", "return to prev", "return to dos", "return to main", "readme", "manual", "setup", "config", "transfer", "hacked")):
+        score: float = 0.0
+        if any(
+            k in low
+            for k in (
+                "quit", "exit", "return to prev", "return to dos", "return to main",
+                "readme", "manual", "setup", "config", "transfer", "hacked",
+                "information", "instructions", "about ", "printing", "hints",
+                "update info", "hard disk install", "playing from floppy",
+            )
+        ):
             score -= 100
+        if any(
+            k in low
+            for k in (
+                "movie", "slideshow", "comic", "intro", "demo", "cheat",
+                "fix save", "network", "multiplayer", "host", "join", "notes",
+                "listing", "editor", "level editor",
+            )
+        ):
+            score -= 40
+        if "play the game" in low or low.startswith("play "):
+            score += 35
         if "cd music" in low or "cd audio" in low:
             score += 22
         if any(k in low for k in ("soundblaster", "sound blaster", "sb16", "sb pro", "sbpro", "sb ", "adlib", "ad-lib")):
             score += 20
-        if "cd" in re.findall(r"[a-z0-9]+", low):
+        if "cd" in re.findall(r"[a-z0-9]+", low) and "movie" not in low and "intro" not in low:
             score += 4
         if "vga" in low or "svga" in low:
             score += 3
         if "enhanced" in low:
             score += 2
-        if any(k in low for k in ("mt-32", "mt32", "roland", "sound canvas", "sc-55", "sc55", "gravis", "gus", "tandy", "pc speaker", "game blaster", "cms", "disney", "covox", "no sound")):
+        if any(
+            k in low
+            for k in (
+                "mt-32", "mt32", "roland", "sound canvas", "sc-55", "sc55",
+                "gravis", "gus", "tandy", "pc speaker", "game blaster", "cms",
+                "disney", "covox", "no sound",
+            )
+        ):
             score -= 10
         # Slight tie-breaker preferring earlier options
         score -= int(digit) * 0.1
@@ -299,9 +372,12 @@ def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
         if best_score > -50:
             return best_digit, f"menu:{best_digit} ({best_label[:40]})"
 
-    if PAUSE_PROMPT_RE.search(full_text):
-        # If there's a "Please Choose:" without matched lines, send '1'; otherwise Space
-        if re.search(r"Please\s+Choose\s*:", full_text, re.IGNORECASE):
+    if re.search(r"enable\s+cheats", full_text, re.IGNORECASE):
+        return "n", "no_cheats:n"
+
+    if PAUSE_PROMPT_RE.search(full_text) or re.search(r"\bPLEASE\s+SELECT\b", full_text, re.IGNORECASE):
+        # If there's a "Please Choose:" / "PLEASE SELECT" without matched lines, send '1'; otherwise Space
+        if re.search(r"Please\s+(?:Choose|Select)\s*:?", full_text, re.IGNORECASE):
             return "1", "choose:1"
         return "spc", "pause:spc"
 
@@ -366,9 +442,10 @@ class QmpVm:
         work_dir: pathlib.Path,
         interactive: bool = False,
         cpu: str = DEFAULT_CPU,
-        ram_mb: int = 32,
+        ram_mb: int = 64,
         icount: int | None = None,
         vga: str = DEFAULT_VGA,
+        boot_profile: int = 1,
     ) -> None:
         self.vhd_path = vhd_path.resolve()
         self.pack_dir = pack_dir.resolve()
@@ -378,6 +455,7 @@ class QmpVm:
         self.ram_mb = ram_mb
         self.icount = icount
         self.vga = vga
+        self.boot_profile = boot_profile
         self.overlay_path = self.work_dir / "overlay.qcow2"
         self.imgset_log_path = self.work_dir / "imgset.jsonl"
         self.stderr_log_path = self.work_dir / "qemu_stderr.log"
@@ -517,20 +595,23 @@ class QmpVm:
             time.sleep(delay)
 
     def read_vga_text(self) -> list[str]:
-        """Read the 80x25 VGA text buffer at physical address 0xB8000."""
+        """Read the 80x25 VGA text buffer at physical address 0xB8000 (falling back to page 1 at 0xB9000)."""
         tmp_bin = self.work_dir / "vga_text.bin"
-        self.qmp(
-            "pmemsave",
-            {"val": 0xB8000, "size": 4000, "filename": str(tmp_bin)},
-        )
-        buf = tmp_bin.read_bytes()
-        rows = []
-        for row in range(25):
-            chars = bytes(buf[row * 160 + col * 2] for col in range(80)).decode(
-                "cp437", errors="replace"
+        for base in (0xB8000, 0xB9000, 0xB0000):
+            self.qmp(
+                "pmemsave",
+                {"val": base, "size": 4000, "filename": str(tmp_bin)},
             )
-            rows.append(chars.rstrip())
-        return rows
+            buf = tmp_bin.read_bytes()
+            rows = []
+            for row in range(25):
+                chars = bytes(buf[row * 160 + col * 2] for col in range(80)).decode(
+                    "cp437", errors="replace"
+                )
+                rows.append(chars.rstrip())
+            if any(r.strip() for r in rows):
+                return rows
+        return [""] * 25
 
     def screendump(self, out_png: pathlib.Path) -> dict[str, Any]:
         self.qmp("screendump", {"filename": str(out_png), "format": "png"})
@@ -566,7 +647,8 @@ class QmpVm:
             text = "\n".join(rows)
 
             if not sent_enter and "EMM386:" in text and "Enter a choice:" in text:
-                self.send_keys(["1"], hold_ms=50)
+                prof_key = str(self.boot_profile) if self.boot_profile in (1, 2, 3, 4) else "1"
+                self.send_keys([prof_key], hold_ms=50)
                 time.sleep(0.15)
                 self.send_keys(["ret"], hold_ms=50)
                 sent_enter = True
@@ -692,16 +774,23 @@ def test_single_game(
                 deadline = max(deadline, time.time() + 22.0)
             assert gfx_since is not None
             gfx_age = time.time() - gfx_since
-            if gfx_age >= 3.0 and (lit >= 3.0 and ucol >= 4):
+            if gfx_age >= 3.0 and ((lit >= 3.0 and ucol >= 4) or (gfx_age >= 6.0 and lit >= 0.2 and ucol >= 8)):
                 break
-            # Let FMV / slow loaders fade in undisturbed first; only tap once at 16s and 20s
-            if lit < 3.0:
-                if dark_taps == 0 and gfx_age >= 16.0:
+            # Let FMV / slow loaders fade in undisturbed first; for 2-color graphics prompts
+            # (4x4 Offroad EGA='3', Below the Root Keyboard='k', Ween intro='esc'/'spc'), nudge gently.
+            if lit < 3.0 or ucol <= 2:
+                if dark_taps == 0 and gfx_age >= 8.0:
                     vm.send_keys(["spc"], hold_ms=55)
                     dark_taps = 1
-                elif dark_taps == 1 and gfx_age >= 20.0:
-                    vm.send_keys(["ret"], hold_ms=55)
+                elif dark_taps == 1 and gfx_age >= 12.0:
+                    vm.send_keys(["3" if lit >= 1.5 and ucol <= 2 else "ret"], hold_ms=55)
                     dark_taps = 2
+                elif dark_taps == 2 and gfx_age >= 15.0:
+                    vm.send_keys(["k" if lit >= 1.5 and ucol <= 2 else "esc"], hold_ms=55)
+                    dark_taps = 3
+                elif dark_taps == 3 and gfx_age >= 18.0:
+                    vm.send_keys(["ret"], hold_ms=55)
+                    dark_taps = 4
             if gfx_age >= 24.0:
                 break
             continue
@@ -736,7 +825,9 @@ def test_single_game(
         # Detect and answer sound / version / JChoice menus
         if len(menu_actions) < 10:
             qkey, reason = pick_menu_key(last_rows)
-            sig = f"{qkey}:{hash(screen_txt)}"
+            # Strip live HH:MM:SS clock in JChoice V0.98 status bar so ticks don't spam keys
+            stable_txt = re.sub(r"\b\d{2}:\d{2}:\d{2}\b", "00:00:00", screen_txt)
+            sig = f"{qkey}:{hash(stable_txt)}"
             if qkey and sig != last_menu_sig:
                 vm.send_keys([qkey], hold_ms=65)
                 menu_actions.append(reason)
@@ -762,13 +853,26 @@ def test_single_game(
     mounted = [e for e in events if e.get("status") == "mounted"]
     imgset_errors = [e for e in events if e.get("status") in ("error", "no_device")]
 
-    # Filter out benign pre-launch "File not found" (e.g. "del resource.cfg" / "del groovie.ini")
-    # when the game genuinely launched into VGA graphics!
+    # Filter out benign pre-launch warnings (e.g. "del resource.cfg" -> File not found,
+    # or pre-launch SAGA/UniVBE "Unable to ..." probe) when the game genuinely launched
+    # into rich VGA graphics!
     benign_only = (
         entered_graphics
-        and (last_screen_info.get("nonblack_pct", 0.0) >= 0.5 or last_screen_info.get("unique_colors", 0) >= 4)
-        and all(e.lower() == "file not found" for e in seen_errors)
         and not imgset_errors
+        and (
+            (
+                (last_screen_info.get("nonblack_pct", 0.0) >= 0.5 or last_screen_info.get("unique_colors", 0) >= 4)
+                and all(e.lower() == "file not found" for e in seen_errors)
+            )
+            or (
+                last_screen_info.get("nonblack_pct", 0.0) >= 10.0
+                and last_screen_info.get("unique_colors", 0) >= 16
+                and not any(
+                    any(fatal in e.lower() for fatal in ("bad command", "invalid directory", "divide", "fatal", "protection", "runtime error", "out of memory", "insufficient", "not enough", "cd-rom", "insert"))
+                    for e in seen_errors
+                )
+            )
+        )
     )
 
     nonempty_tail = [r.strip() for r in last_rows if r.strip()][-6:]
@@ -779,7 +883,7 @@ def test_single_game(
     elif entered_graphics:
         lit_final = last_screen_info.get("nonblack_pct", 0.0)
         ucol_final = last_screen_info.get("unique_colors", 0)
-        if lit_final < 1.0:
+        if lit_final < 0.2 or (lit_final < 1.0 and ucol_final < 8):
             verdict = "FAIL_BLACK_SCREEN"
         elif ucol_final <= 2 and lit_final < 25.0:
             verdict = "FAIL_MONO_GFX_CRASH"
@@ -790,7 +894,11 @@ def test_single_game(
     elif last_screen_info.get("nonblack_pct", 0.0) < 1.0:
         verdict = "FAIL_BLACK_SCREEN"
     else:
-        verdict = "FAIL_STUCK_TEXT"
+        full_txt_final = "\n".join(last_rows)
+        if re.search(r"\b(?:Score:|Moves:|Infocom|West of House|Interactive Fiction|I beg your pardon)\b", full_txt_final, re.I):
+            verdict = "PASS_TEXT"
+        else:
+            verdict = "FAIL_STUCK_TEXT"
 
     return {
         "game": game_folder,
@@ -807,7 +915,7 @@ def test_single_game(
         "benign_warnings": seen_errors if benign_only else [],
         "screenshot": str(shot_path),
         "vga_text_tail": nonempty_tail,
-        "hardware_profile": f"cpu={vm.cpu} vga={vm.vga}" + (f" icount={vm.icount}" if vm.icount is not None else ""),
+        "hardware_profile": f"cpu={vm.cpu} vga={vm.vga} ram={vm.ram_mb}m boot={vm.boot_profile}" + (f" icount={vm.icount}" if vm.icount is not None else ""),
     }
 
 
@@ -824,16 +932,18 @@ def _worker_run(
     icount: int | None = None,
     cpu: str = DEFAULT_CPU,
     vga: str = DEFAULT_VGA,
+    ram_mb: int = 64,
+    boot_profile: int = 1,
 ) -> list[dict[str, Any]]:
     work_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"ao486-w{worker_id}-"))
-    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, icount=icount, vga=vga)
+    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, ram_mb=ram_mb, icount=icount, vga=vga, boot_profile=boot_profile)
     results: list[dict[str, Any]] = []
     try:
         vm.start()
         vm.boot_to_dos_prompt(timeout_s=65.0 if icount is not None else 35.0)
         vm.save_snapshot("dos_ready")
         with print_lock:
-            print(f"[worker {worker_id}] DOS snapshot ready; testing {len(games_slice)} game(s)...", flush=True)
+            print(f"[worker {worker_id}] DOS snapshot ready (boot={boot_profile} icount={icount} vga={vga}); testing {len(games_slice)} game(s)...", flush=True)
 
         for idx, g in games_slice:
             go_batch = (go_map or {}).get(g)
@@ -845,7 +955,7 @@ def _worker_run(
                 except Exception as exc:
                     # Restart VM cleanly if QEMU crashed or PS/2 keyboard wedged after loadvm
                     vm.close()
-                    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, icount=icount, vga=vga)
+                    vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, ram_mb=ram_mb, icount=icount, vga=vga, boot_profile=boot_profile)
                     vm.start()
                     vm.boot_to_dos_prompt(timeout_s=65.0 if icount is not None else 35.0)
                     vm.save_snapshot("dos_ready")
@@ -905,7 +1015,9 @@ def main() -> int:
     ap.add_argument("--icount", type=int, default=None, help="Optional QEMU -icount shift=N for 486-speed-sensitive games")
     ap.add_argument("--cpu", default=DEFAULT_CPU, help=f"QEMU CPU model (default: {DEFAULT_CPU})")
     ap.add_argument("--vga", default=DEFAULT_VGA, help=f"QEMU -vga option (default: {DEFAULT_VGA})")
-    ap.add_argument("--strict", action="store_true", help="Disable automatic hardware fallback retries (icount/CPUID/cirrus)")
+    ap.add_argument("--ram", type=int, default=32, help="Guest RAM in MB (default: 32)")
+    ap.add_argument("--boot-profile", type=int, default=1, choices=[1, 2, 3, 4], help="CONFIG.SYS boot menu choice (1=EMM386, 2=EXTENDED/No-EMM386, 3=CLEAN, 4=QEMM)")
+    ap.add_argument("--strict", action="store_true", help="Disable automatic hardware fallback retries (icount/CPUID/cirrus/no-emm386)")
     ap.add_argument("--verify-cd", default="", help="Quick IMGSET + CHKDRV + DIR D: check path")
     args = ap.parse_args()
 
@@ -970,54 +1082,80 @@ def main() -> int:
             slices[pos % workers].append(item)
 
         print_lock = threading.Lock()
-        all_results: list[dict[str, Any]] = []
-        if workers == 1:
-            all_results = _worker_run(0, backing_vhd, pack_dir, out_dir, slices[0], len(games), args.wait, print_lock, go_map, args.icount, args.cpu, args.vga)
-        else:
-            with ThreadPoolExecutor(max_workers=workers) as pool:
+
+        def _run_batch(batch_games: list[str], w_count: int, wait_s: float, icount: int | None, cpu: str, vga: str, ram_mb: int, boot_profile: int, base_wid: int = 0) -> list[dict[str, Any]]:
+            w = max(1, min(w_count, len(batch_games)))
+            idxed = list(enumerate(batch_games, 1))
+            sls: list[list[tuple[int, str]]] = [[] for _ in range(w)]
+            for pos, item in enumerate(idxed):
+                sls[pos % w].append(item)
+            if w == 1:
+                return _worker_run(base_wid, backing_vhd, pack_dir, out_dir, sls[0], len(batch_games), wait_s, print_lock, go_map, icount, cpu, vga, ram_mb, boot_profile)
+            out_res: list[dict[str, Any]] = []
+            with ThreadPoolExecutor(max_workers=w) as pool:
                 futs = [
-                    pool.submit(_worker_run, wid, backing_vhd, pack_dir, out_dir, sl, len(games), args.wait, print_lock, go_map, args.icount, args.cpu, args.vga)
-                    for wid, sl in enumerate(slices)
+                    pool.submit(_worker_run, base_wid + wid, backing_vhd, pack_dir, out_dir, sl, len(batch_games), wait_s, print_lock, go_map, icount, cpu, vga, ram_mb, boot_profile)
+                    for wid, sl in enumerate(sls)
                 ]
                 for fut in as_completed(futs):
-                    all_results.extend(fut.result())
+                    out_res.extend(fut.result())
+            return out_res
 
-        # Optional smart hardware fallback pass for speed-sensitive / CPUID / SVGA edge cases
+        all_results: list[dict[str, Any]] = _run_batch(games, workers, args.wait, args.icount, args.cpu, args.vga, args.ram, args.boot_profile, base_wid=0)
+
+        # Optional smart hardware fallback pass for speed-sensitive / CPUID / SVGA / No-EMM386 edge cases
         if not args.strict:
             by_game = {r["game"]: r for r in all_results}
-            # 1) Speed-sensitive 486 games (Divide overflow / Runtime error 200 -> 486DX-66 icount=4)
+            # 1) Speed-sensitive 486 games (Sierra SCI audio init, LucasArts, Divide overflow, Runtime error 200 -> 486DX-66 icount=4)
             speed_fails = [
                 g for g, r in by_game.items()
-                if r["verdict"] != "PASS_GFX"
+                if r["verdict"] not in ("PASS_GFX", "PASS_TEXT")
                 and (
-                    any("divide" in e.lower() or "runtime error 200" in e.lower() for e in r.get("dos_errors", []))
-                    or any("divide" in t.lower() or "runtime error 200" in t.lower() for t in r.get("vga_text_tail", []))
+                    r["verdict"] in ("FAIL_MONO_GFX_CRASH", "FAIL_BLACK_SCREEN", "FAIL_RETURNED_TO_PROMPT")
+                    or any(
+                        any(k in e.lower() for k in ("divide", "runtime error 200", "unable to initialize", "dsp detect"))
+                        for e in r.get("dos_errors", [])
+                    )
+                    or any(
+                        any(k in t.lower() for k in ("divide", "runtime error 200", "unable to initialize", "dsp detect"))
+                        for t in r.get("vga_text_tail", [])
+                    )
                 )
             ]
             if speed_fails and args.icount is None:
-                print(f"\n[auto-retry] Retrying {len(speed_fails)} speed-sensitive game(s) at 486-DX66 speed (--icount 4)...", flush=True)
-                retry_res = _worker_run(90, backing_vhd, pack_dir, out_dir, list(enumerate(speed_fails, 1)), len(speed_fails), max(args.wait, 18.0), print_lock, go_map, 4, args.cpu, args.vga)
+                print(f"\n[auto-retry:icount4] Retrying {len(speed_fails)} speed-sensitive game(s) at 486-DX66 speed (--icount 4, workers={workers})...", flush=True)
+                retry_res = _run_batch(speed_fails, workers, max(args.wait, 18.0), 4, args.cpu, args.vga, args.ram, args.boot_profile, base_wid=20)
                 for r in retry_res:
-                    if r["verdict"] == "PASS_GFX":
+                    if r["verdict"] in ("PASS_GFX", "PASS_TEXT"):
                         by_game[r["game"]] = r
 
-            # 2) Remaining failures: first retry isolated (1 worker) under primary profile
-            #    in case parallel host load jittered a tight SB16/FMV probe (e.g. The Horde),
-            #    then try CPUID family=5 (e.g. FIFA), then -vga cirrus (e.g. SAGA/IHNM).
-            for label, r_cpu, r_vga, r_icount in [
-                ("isolated-primary", args.cpu, args.vga, args.icount),
-                ("cpuid-family5", "486,-vme,-pse,family=5,model=4,stepping=3", args.vga, args.icount),
-                ("vga-cirrus", args.cpu, "cirrus", args.icount),
-            ]:
-                if label == "isolated-primary" and workers <= 1:
+            # 2) Remaining failures: try No-EMM386 (boot_profile=2: Ultima VII, Legend),
+            #    CLEAN (boot_profile=3: Ultima VII Part 2 no HIMEM/EMM386),
+            #    -vga cirrus (SAGA/IHNM, UniVBE SVGA, Gizmos & Gadgets),
+            #    icount=6 (1982-1991 XT/386 speed-sensitive games),
+            #    CPUID family=5 (Pentium-detecting games),
+            #    ram=64 (high-RAM 1996-1997 games).
+            for pass_i, (label, r_cpu, r_vga, r_icount, r_boot, r_ram, r_workers) in enumerate([
+                ("no-emm386", args.cpu, args.vga, args.icount, 2, args.ram, workers),
+                ("clean-dos", args.cpu, args.vga, args.icount, 3, args.ram, workers),
+                ("vga-cirrus", args.cpu, "cirrus", args.icount, args.boot_profile, args.ram, workers),
+                ("icount6-386", args.cpu, args.vga, 6, args.boot_profile, args.ram, workers),
+                ("cpuid-family5", "486,-vme,-pse,family=5,model=4,stepping=3", args.vga, args.icount, args.boot_profile, args.ram, workers),
+                ("ram64", args.cpu, args.vga, args.icount, args.boot_profile, 64, workers),
+            ]):
+                if label == "no-emm386" and args.boot_profile == 2:
                     continue
-                rem = [g for g, r in by_game.items() if r["verdict"] != "PASS_GFX"]
+                if label == "clean-dos" and args.boot_profile == 3:
+                    continue
+                if label == "ram64" and args.ram >= 64:
+                    continue
+                rem = [g for g, r in by_game.items() if r["verdict"] not in ("PASS_GFX", "PASS_TEXT")]
                 if not rem:
                     break
-                print(f"\n[auto-retry:{label}] Retrying {len(rem)} remaining game(s)...", flush=True)
-                retry_res = _worker_run(91, backing_vhd, pack_dir, out_dir, list(enumerate(rem, 1)), len(rem), max(args.wait, 18.0), print_lock, go_map, r_icount, r_cpu, r_vga)
+                print(f"\n[auto-retry:{label}] Retrying {len(rem)} remaining game(s) (workers={r_workers})...", flush=True)
+                retry_res = _run_batch(rem, r_workers, max(args.wait, 18.0), r_icount, r_cpu, r_vga, r_ram, r_boot, base_wid=40 + pass_i * 10)
                 for r in retry_res:
-                    if r["verdict"] == "PASS_GFX":
+                    if r["verdict"] in ("PASS_GFX", "PASS_TEXT"):
                         by_game[r["game"]] = r
 
             all_results = list(by_game.values())
