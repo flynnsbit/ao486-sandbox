@@ -52,13 +52,16 @@ def _find_tool(name: str, extra_paths: tuple[str, ...] = ()) -> pathlib.Path:
     return pathlib.Path(name)
 
 
-_MTOOLS_FALLBACK = "/Users/flynnsbit/Applications/MisterDOSPack.app/Contents/Resources/runtime/bin"
+_MTOOLS_APP_FALLBACKS = (
+    os.path.expanduser("~/Applications/eXoDOS Toolkit.app/Contents/Resources/runtime/bin"),
+    os.path.expanduser("~/Applications/MisterDOSPack.app/Contents/Resources/runtime/bin"),
+)
 QEMU_IMG = _find_tool("qemu-img", ("/opt/homebrew/bin/qemu-img", "/usr/local/bin/qemu-img"))
-MDIR_BIN = _find_tool("mdir", ("/opt/homebrew/bin/mdir", f"{_MTOOLS_FALLBACK}/mdir"))
-MDEL_BIN = _find_tool("mdel", ("/opt/homebrew/bin/mdel", f"{_MTOOLS_FALLBACK}/mdel"))
-MREN_BIN = _find_tool("mren", ("/opt/homebrew/bin/mren", f"{_MTOOLS_FALLBACK}/mren"))
-MMD_BIN = _find_tool("mmd", ("/opt/homebrew/bin/mmd", f"{_MTOOLS_FALLBACK}/mmd"))
-MCOPY_BIN = _find_tool("mcopy", ("/opt/homebrew/bin/mcopy", f"{_MTOOLS_FALLBACK}/mcopy"))
+MDIR_BIN = _find_tool("mdir", ("/opt/homebrew/bin/mdir", *(f"{p}/mdir" for p in _MTOOLS_APP_FALLBACKS)))
+MDEL_BIN = _find_tool("mdel", ("/opt/homebrew/bin/mdel", *(f"{p}/mdel" for p in _MTOOLS_APP_FALLBACKS)))
+MREN_BIN = _find_tool("mren", ("/opt/homebrew/bin/mren", *(f"{p}/mren" for p in _MTOOLS_APP_FALLBACKS)))
+MMD_BIN = _find_tool("mmd", ("/opt/homebrew/bin/mmd", *(f"{p}/mmd" for p in _MTOOLS_APP_FALLBACKS)))
+MCOPY_BIN = _find_tool("mcopy", ("/opt/homebrew/bin/mcopy", *(f"{p}/mcopy" for p in _MTOOLS_APP_FALLBACKS)))
 
 
 def prepare_direct_dos_backing(
