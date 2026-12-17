@@ -636,7 +636,89 @@ def main() -> int:
         "    return 0;",
     )
 
-    # 8. Patched VBE 2.0 VGABIOS ROM (4F0Ah PM stub + 28-mode cap)
+    # 8. hw/timer/i8254.c + i8254_common.c: Intel 8254 PIT Mode 6/7 aliasing
+    # (M2 is don't-care for modes 2 & 3; Chris Sawyer's Transport Tycoon & TTDLX
+    # write 0x3E = Mode 7 to port 0x43, which upstream QEMU drops into one-shot mode 0).
+    patch_replace(
+        qemu_dir / "hw" / "timer" / "i8254.c",
+        "if (s->mode >= 6) {",
+        "                s->mode = (val >> 1) & 7;\n"
+        "                s->bcd = val & 1;",
+        "                s->mode = (val >> 1) & 7;\n"
+        "                /* Intel 8254 datasheet: M2 is don't-care for modes 2 & 3 (6->2, 7->3) */\n"
+        "                if (s->mode >= 6) {\n"
+        "                    s->mode -= 4;\n"
+        "                }\n"
+        "                s->bcd = val & 1;",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "timer" / "i8254_common.c",
+        "    case 2:\n    case 6:\n        if ((d % s->count)",
+        "    case 2:\n"
+        "        if ((d % s->count) == 0 && d != 0) {\n"
+        "            out = 1;\n"
+        "        } else {\n"
+        "            out = 0;\n"
+        "        }\n"
+        "        break;\n"
+        "    case 3:\n"
+        "        out = (d % s->count) < ((s->count + 1) >> 1);\n"
+        "        break;",
+        "    case 2:\n"
+        "    case 6:\n"
+        "        if ((d % s->count) == 0 && d != 0) {\n"
+        "            out = 1;\n"
+        "        } else {\n"
+        "            out = 0;\n"
+        "        }\n"
+        "        break;\n"
+        "    case 3:\n"
+        "    case 7:\n"
+        "        out = (d % s->count) < ((s->count + 1) >> 1);\n"
+        "        break;",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "timer" / "i8254_common.c",
+        "    case 2:\n    case 6:\n        base = QEMU_ALIGN_DOWN",
+        "    case 2:\n"
+        "        base = QEMU_ALIGN_DOWN(d, s->count);\n"
+        "        if ((d - base) == 0 && d != 0) {\n"
+        "            next_time = base + s->count;\n"
+        "        } else {\n"
+        "            next_time = base + s->count + 1;\n"
+        "        }\n"
+        "        break;\n"
+        "    case 3:\n"
+        "        base = QEMU_ALIGN_DOWN(d, s->count);\n"
+        "        period2 = ((s->count + 1) >> 1);\n"
+        "        if ((d - base) < period2) {\n"
+        "            next_time = base + period2;\n"
+        "        } else {\n"
+        "            next_time = base + s->count;\n"
+        "        }\n"
+        "        break;",
+        "    case 2:\n"
+        "    case 6:\n"
+        "        base = QEMU_ALIGN_DOWN(d, s->count);\n"
+        "        if ((d - base) == 0 && d != 0) {\n"
+        "            next_time = base + s->count;\n"
+        "        } else {\n"
+        "            next_time = base + s->count + 1;\n"
+        "        }\n"
+        "        break;\n"
+        "    case 3:\n"
+        "    case 7:\n"
+        "        base = QEMU_ALIGN_DOWN(d, s->count);\n"
+        "        period2 = ((s->count + 1) >> 1);\n"
+        "        if ((d - base) < period2) {\n"
+        "            next_time = base + period2;\n"
+        "        } else {\n"
+        "            next_time = base + s->count;\n"
+        "        }\n"
+        "        break;",
+    )
+
+    # 9. Patched VBE 2.0 VGABIOS ROM (4F0Ah PM stub + 28-mode cap)
     src_rom = qemu_dir / "pc-bios" / "vgabios-stdvga.bin"
     if src_rom.is_file():
         build_vgabios_ao486(src_rom, repo_root / "roms" / "vgabios-ao486.bin")

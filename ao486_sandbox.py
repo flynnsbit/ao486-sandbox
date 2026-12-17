@@ -266,7 +266,7 @@ PAUSE_PROMPT_RE = re.compile(
 )
 
 
-def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
+def pick_menu_key(rows: list[str], prefer_floppy: bool = False) -> tuple[str | None, str]:
     """Inspect VGA text rows and return (qkey, reason) if a menu/pause is waiting."""
     options: list[tuple[float, str, str]] = []  # (score, digit, label)
     full_text = "\n".join(rows)
@@ -294,7 +294,7 @@ def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
     m_ega = re.search(r"[\[\(]([1-9])[\]\)]\s*EGA(?:/VGA)?\b", full_text, re.IGNORECASE)
     if m_ega and "Press " not in full_text:
         return m_ega.group(1), f"ega_vga:{m_ega.group(1)}"
-    if re.search(r"SOUND\s+TYPE.*\[1\]\s*PC", full_text, re.IGNORECASE):
+    if re.search(r"SOUND\s+TYPE.*\[1\]\s*PC|Music\s*\(\[1\]\s*On", full_text, re.IGNORECASE):
         return "1", "sound_pc:1"
     # Mega lo Mania control menu (M=Microsoft Mouse, then <CR> to start)
     if "AMSTRAD MOUSE" in full_text.upper() and "PLEASE CHOOSE" in full_text.upper():
@@ -348,9 +348,15 @@ def pick_menu_key(rows: list[str]) -> tuple[str | None, str]:
         if any(k in low for k in ("soundblaster", "sound blaster", "sb16", "sb pro", "sbpro", "sb ", "adlib", "ad-lib")):
             score += 20
         if "cd" in re.findall(r"[a-z0-9]+", low) and "movie" not in low and "intro" not in low:
-            score += 4
+            score += (-6 if prefer_floppy else 4)
+        if prefer_floppy and "floppy" in low:
+            score += 10
         if "vga" in low or "svga" in low:
+            score += 4
+        if "ega" in low:
             score += 3
+        if "cga" in low and "ega" not in low and "vga" not in low:
+            score -= 5
         if "enhanced" in low:
             score += 2
         if any(
@@ -585,6 +591,14 @@ class QmpVm:
         key_objs = [{"type": "qcode", "data": k} for k in keys]
         self.qmp("send-key", {"keys": key_objs, "hold-time": hold_ms})
 
+    def send_mouse_click(self) -> None:
+        try:
+            self.qmp("input-send-event", {"events": [{"type": "btn", "data": {"down": True, "button": "left"}}]})
+            time.sleep(0.08)
+            self.qmp("input-send-event", {"events": [{"type": "btn", "data": {"down": False, "button": "left"}}]})
+        except Exception:
+            pass
+
     def type_text(self, text: str, delay: float = 0.055) -> None:
         for ch in text:
             if ch not in _CHAR_TO_QKEY:
@@ -724,6 +738,7 @@ def test_single_game(
     out_dir: pathlib.Path,
     launch_wait_s: float = 18.0,
     go_batch: str | None = None,
+    prefer_floppy: bool = False,
 ) -> dict[str, Any]:
     """Restore clean DOS snapshot, run C:\\GAMES\\<game>\\AUTORUN.BAT, handle menus, capture live game screenshot."""
     vm.load_snapshot("dos_ready")
@@ -774,19 +789,30 @@ def test_single_game(
                 deadline = max(deadline, time.time() + 22.0)
             assert gfx_since is not None
             gfx_age = time.time() - gfx_since
-            if gfx_age >= 3.0 and ((lit >= 3.0 and ucol >= 4) or (gfx_age >= 6.0 and lit >= 0.2 and ucol >= 8)):
+            if gfx_age >= 3.0 and (
+                (lit >= 3.0 and ucol >= 4)
+                or (gfx_age >= 6.0 and lit >= 0.2 and ucol >= 8)
+                or (gfx_age >= 6.0 and lit >= 60.0 and ucol >= 2)
+            ):
                 break
             # Let FMV / slow loaders fade in undisturbed first; for 2-color graphics prompts
-            # (4x4 Offroad EGA='3', Below the Root Keyboard='k', Ween intro='esc'/'spc'), nudge gently.
+            # (Boston Bomb Club / Storm Master 'F2'=VGA, 4x4 Offroad '3'=EGA, Below the Root 'k'=Keyboard,
+            # Ween / Coktel Vision mouse click + 'esc'), nudge gently.
             if lit < 3.0 or ucol <= 2:
-                if dark_taps == 0 and gfx_age >= 8.0:
-                    vm.send_keys(["spc"], hold_ms=55)
+                if dark_taps == 0 and gfx_age >= 6.0:
+                    if lit < 1.0 and ucol == 2:
+                        vm.send_keys(["f2"], hold_ms=65)
+                    else:
+                        vm.send_mouse_click()
+                        vm.send_keys(["esc"], hold_ms=55)
                     dark_taps = 1
-                elif dark_taps == 1 and gfx_age >= 12.0:
-                    vm.send_keys(["3" if lit >= 1.5 and ucol <= 2 else "ret"], hold_ms=55)
+                elif dark_taps == 1 and gfx_age >= 10.0:
+                    vm.send_mouse_click()
+                    vm.send_keys(["3" if lit >= 1.5 and ucol <= 2 else "spc"], hold_ms=55)
                     dark_taps = 2
-                elif dark_taps == 2 and gfx_age >= 15.0:
-                    vm.send_keys(["k" if lit >= 1.5 and ucol <= 2 else "esc"], hold_ms=55)
+                elif dark_taps == 2 and gfx_age >= 14.0:
+                    vm.send_mouse_click()
+                    vm.send_keys(["k" if lit >= 1.5 and ucol <= 2 else "ret"], hold_ms=55)
                     dark_taps = 3
                 elif dark_taps == 3 and gfx_age >= 18.0:
                     vm.send_keys(["ret"], hold_ms=55)
@@ -824,7 +850,7 @@ def test_single_game(
 
         # Detect and answer sound / version / JChoice menus
         if len(menu_actions) < 10:
-            qkey, reason = pick_menu_key(last_rows)
+            qkey, reason = pick_menu_key(last_rows, prefer_floppy=prefer_floppy)
             # Strip live HH:MM:SS clock in JChoice V0.98 status bar so ticks don't spam keys
             stable_txt = re.sub(r"\b\d{2}:\d{2}:\d{2}\b", "00:00:00", screen_txt)
             sig = f"{qkey}:{hash(stable_txt)}"
@@ -892,11 +918,17 @@ def test_single_game(
     elif back_at_prompt:
         verdict = "FAIL_RETURNED_TO_PROMPT"
     elif last_screen_info.get("nonblack_pct", 0.0) < 1.0:
-        verdict = "FAIL_BLACK_SCREEN"
+        full_txt_final = "\n".join(last_rows)
+        if re.search(r"On page \d+ of the manual|manual.*paragraph titled|type the \d+(?:st|nd|rd|th) word", full_txt_final, re.I):
+            verdict = "PASS_MANUAL_PROMPT"
+        else:
+            verdict = "FAIL_BLACK_SCREEN"
     else:
         full_txt_final = "\n".join(last_rows)
         if re.search(r"\b(?:Score:|Moves:|Infocom|West of House|Interactive Fiction|I beg your pardon)\b", full_txt_final, re.I):
             verdict = "PASS_TEXT"
+        elif re.search(r"On page \d+ of the manual|manual.*paragraph titled|type the \d+(?:st|nd|rd|th) word", full_txt_final, re.I):
+            verdict = "PASS_MANUAL_PROMPT"
         else:
             verdict = "FAIL_STUCK_TEXT"
 
@@ -934,6 +966,7 @@ def _worker_run(
     vga: str = DEFAULT_VGA,
     ram_mb: int = 64,
     boot_profile: int = 1,
+    prefer_floppy: bool = False,
 ) -> list[dict[str, Any]]:
     work_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"ao486-w{worker_id}-"))
     vm = QmpVm(vhd, pack_dir, work_dir, interactive=False, cpu=cpu, ram_mb=ram_mb, icount=icount, vga=vga, boot_profile=boot_profile)
@@ -950,7 +983,7 @@ def _worker_run(
             res = None
             for attempt in range(2):
                 try:
-                    res = test_single_game(vm, g, out_dir, launch_wait_s=wait_s, go_batch=go_batch)
+                    res = test_single_game(vm, g, out_dir, launch_wait_s=wait_s, go_batch=go_batch, prefer_floppy=prefer_floppy)
                     break
                 except Exception as exc:
                     # Restart VM cleanly if QEMU crashed or PS/2 keyboard wedged after loadvm
@@ -1083,18 +1116,18 @@ def main() -> int:
 
         print_lock = threading.Lock()
 
-        def _run_batch(batch_games: list[str], w_count: int, wait_s: float, icount: int | None, cpu: str, vga: str, ram_mb: int, boot_profile: int, base_wid: int = 0) -> list[dict[str, Any]]:
+        def _run_batch(batch_games: list[str], w_count: int, wait_s: float, icount: int | None, cpu: str, vga: str, ram_mb: int, boot_profile: int, base_wid: int = 0, prefer_floppy: bool = False) -> list[dict[str, Any]]:
             w = max(1, min(w_count, len(batch_games)))
             idxed = list(enumerate(batch_games, 1))
             sls: list[list[tuple[int, str]]] = [[] for _ in range(w)]
             for pos, item in enumerate(idxed):
                 sls[pos % w].append(item)
             if w == 1:
-                return _worker_run(base_wid, backing_vhd, pack_dir, out_dir, sls[0], len(batch_games), wait_s, print_lock, go_map, icount, cpu, vga, ram_mb, boot_profile)
+                return _worker_run(base_wid, backing_vhd, pack_dir, out_dir, sls[0], len(batch_games), wait_s, print_lock, go_map, icount, cpu, vga, ram_mb, boot_profile, prefer_floppy)
             out_res: list[dict[str, Any]] = []
             with ThreadPoolExecutor(max_workers=w) as pool:
                 futs = [
-                    pool.submit(_worker_run, base_wid + wid, backing_vhd, pack_dir, out_dir, sl, len(batch_games), wait_s, print_lock, go_map, icount, cpu, vga, ram_mb, boot_profile)
+                    pool.submit(_worker_run, base_wid + wid, backing_vhd, pack_dir, out_dir, sl, len(batch_games), wait_s, print_lock, go_map, icount, cpu, vga, ram_mb, boot_profile, prefer_floppy)
                     for wid, sl in enumerate(sls)
                 ]
                 for fut in as_completed(futs):
@@ -1106,10 +1139,11 @@ def main() -> int:
         # Optional smart hardware fallback pass for speed-sensitive / CPUID / SVGA / No-EMM386 edge cases
         if not args.strict:
             by_game = {r["game"]: r for r in all_results}
+            PASS_VERDICTS = ("PASS_GFX", "PASS_TEXT", "PASS_MANUAL_PROMPT")
             # 1) Speed-sensitive 486 games (Sierra SCI audio init, LucasArts, Divide overflow, Runtime error 200 -> 486DX-66 icount=4)
             speed_fails = [
                 g for g, r in by_game.items()
-                if r["verdict"] not in ("PASS_GFX", "PASS_TEXT")
+                if r["verdict"] not in PASS_VERDICTS
                 and (
                     r["verdict"] in ("FAIL_MONO_GFX_CRASH", "FAIL_BLACK_SCREEN", "FAIL_RETURNED_TO_PROMPT")
                     or any(
@@ -1126,22 +1160,22 @@ def main() -> int:
                 print(f"\n[auto-retry:icount4] Retrying {len(speed_fails)} speed-sensitive game(s) at 486-DX66 speed (--icount 4, workers={workers})...", flush=True)
                 retry_res = _run_batch(speed_fails, workers, max(args.wait, 18.0), 4, args.cpu, args.vga, args.ram, args.boot_profile, base_wid=20)
                 for r in retry_res:
-                    if r["verdict"] in ("PASS_GFX", "PASS_TEXT"):
+                    if r["verdict"] in PASS_VERDICTS:
                         by_game[r["game"]] = r
 
-            # 2) Remaining failures: try No-EMM386 (boot_profile=2: Ultima VII, Legend),
-            #    CLEAN (boot_profile=3: Ultima VII Part 2 no HIMEM/EMM386),
-            #    -vga cirrus (SAGA/IHNM, UniVBE SVGA, Gizmos & Gadgets),
-            #    icount=6 (1982-1991 XT/386 speed-sensitive games),
-            #    CPUID family=5 (Pentium-detecting games),
-            #    ram=64 (high-RAM 1996-1997 games).
-            for pass_i, (label, r_cpu, r_vga, r_icount, r_boot, r_ram, r_workers) in enumerate([
-                ("no-emm386", args.cpu, args.vga, args.icount, 2, args.ram, workers),
-                ("clean-dos", args.cpu, args.vga, args.icount, 3, args.ram, workers),
-                ("vga-cirrus", args.cpu, "cirrus", args.icount, args.boot_profile, args.ram, workers),
-                ("icount6-386", args.cpu, args.vga, 6, args.boot_profile, args.ram, workers),
-                ("cpuid-family5", "486,-vme,-pse,family=5,model=4,stepping=3", args.vga, args.icount, args.boot_profile, args.ram, workers),
-                ("ram64", args.cpu, args.vga, args.icount, args.boot_profile, 64, workers),
+            # 2) Remaining failures: try long-wait (32s for slow DOS-extender loaders like TTDLX),
+            #    floppy-fallback (Coktel CD audio), No-EMM386, CLEAN, Cirrus, icount6/8, ram8, CPUID family=5, ram64.
+            for pass_i, (label, r_cpu, r_vga, r_icount, r_boot, r_ram, r_workers, r_flop, r_wait) in enumerate([
+                ("long-wait", args.cpu, args.vga, args.icount, args.boot_profile, args.ram, workers, False, max(args.wait, 32.0)),
+                ("floppy-fallback", args.cpu, args.vga, args.icount, args.boot_profile, args.ram, workers, True, max(args.wait, 18.0)),
+                ("no-emm386", args.cpu, args.vga, args.icount, 2, args.ram, workers, False, max(args.wait, 18.0)),
+                ("clean-dos", args.cpu, args.vga, args.icount, 3, args.ram, workers, False, max(args.wait, 18.0)),
+                ("vga-cirrus", args.cpu, "cirrus", args.icount, args.boot_profile, args.ram, workers, False, max(args.wait, 18.0)),
+                ("icount6-386", args.cpu, args.vga, 6, args.boot_profile, args.ram, workers, False, max(args.wait, 18.0)),
+                ("icount8-xt", args.cpu, args.vga, 8, args.boot_profile, args.ram, workers, False, max(args.wait, 18.0)),
+                ("ram8-ems", args.cpu, args.vga, args.icount, 1, 8, workers, False, max(args.wait, 18.0)),
+                ("cpuid-family5", "486,-vme,-pse,family=5,model=4,stepping=3", args.vga, args.icount, args.boot_profile, args.ram, workers, False, max(args.wait, 18.0)),
+                ("ram64", args.cpu, args.vga, args.icount, args.boot_profile, 64, workers, False, max(args.wait, 18.0)),
             ]):
                 if label == "no-emm386" and args.boot_profile == 2:
                     continue
@@ -1149,13 +1183,13 @@ def main() -> int:
                     continue
                 if label == "ram64" and args.ram >= 64:
                     continue
-                rem = [g for g, r in by_game.items() if r["verdict"] not in ("PASS_GFX", "PASS_TEXT")]
+                rem = [g for g, r in by_game.items() if r["verdict"] not in PASS_VERDICTS]
                 if not rem:
                     break
                 print(f"\n[auto-retry:{label}] Retrying {len(rem)} remaining game(s) (workers={r_workers})...", flush=True)
-                retry_res = _run_batch(rem, r_workers, max(args.wait, 18.0), r_icount, r_cpu, r_vga, r_ram, r_boot, base_wid=40 + pass_i * 10)
+                retry_res = _run_batch(rem, r_workers, r_wait, r_icount, r_cpu, r_vga, r_ram, r_boot, base_wid=40 + pass_i * 10, prefer_floppy=r_flop)
                 for r in retry_res:
-                    if r["verdict"] in ("PASS_GFX", "PASS_TEXT"):
+                    if r["verdict"] in PASS_VERDICTS:
                         by_game[r["game"]] = r
 
             all_results = list(by_game.values())
