@@ -251,12 +251,54 @@ def build_hwprobe_com() -> bytes:
     a.mov_dx(0x96E8); a.mov_ax(3); a.out_dx_ax()
     a.mov_dx(0xBEE8); a.mov_ax(0x0000); a.out_dx_ax()
     a.mov_dx(0x9AE8); a.mov_ax(0x41B2); a.out_dx_ax()
+    # Check GP_STAT bit 8 (DATA_AVAIL = 0x0100) while PIX_TRANS readback is active!
+    a.mov_dx(0x9AE8); a.in_ax_dx(); a.emit(0x50)
+    ser_puts("s_s3_gpda")
+    a.emit(0x58); ser_hex16_ax(); ser_nl()
     a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)       # word 0 (pixels 10,11 -> 0x5A5A)
     a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)       # word 1 (pixels 12,13 -> 0x5A5A)
     ser_puts("s_s3_ptrd")
     a.emit(0x5B); a.emit(0x58)  # ax=word0, bx=word1
     ser_hex16_ax()
     a.emit(0x89, 0xD8); ser_hex16_ax(); ser_nl()
+
+    # S3 12-bit signed negative coordinate RECT fill: curx=-4 (0x0FFC), cury=230, w=8, h=1, color=0x77
+    # Pixels 0..3 at y=230 must be 0x77, and CUR_X must remain 0x0FFC (not clobbered!)
+    a.mov_dx(0xA6E8); a.mov_ax(0x0077); a.out_dx_ax()
+    a.mov_dx(0x86E8); a.mov_ax(0x0FFC); a.out_dx_ax()  # curx = -4
+    a.mov_dx(0x82E8); a.mov_ax(230); a.out_dx_ax()
+    a.mov_dx(0x96E8); a.mov_ax(7); a.out_dx_ax()       # w = 8
+    a.mov_dx(0xBEE8); a.mov_ax(0x0000); a.out_dx_ax()  # h = 1
+    a.mov_dx(0x9AE8); a.mov_ax(0x40B7); a.out_dx_ax()  # CMD_RECT (with bit 2 set to verify ignored!)
+    a.mov_dx(0x86E8); a.in_ax_dx(); a.emit(0x50)       # CUR_X preserved = 0x0FFC
+    # Read pixel (0,230) and (1,230) via PIX_TRANS -> 0x7777!
+    a.mov_dx(0x86E8); a.mov_ax(0); a.out_dx_ax()
+    a.mov_dx(0x82E8); a.mov_ax(230); a.out_dx_ax()
+    a.mov_dx(0x96E8); a.mov_ax(1); a.out_dx_ax()
+    a.mov_dx(0xBEE8); a.mov_ax(0x0000); a.out_dx_ax()
+    a.mov_dx(0x9AE8); a.mov_ax(0x41B2); a.out_dx_ax()
+    a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)       # 0x7777
+    ser_puts("s_s3_neg")
+    a.emit(0x5B); a.emit(0x58)  # ax=curx(0FFC), bx=px(7777)
+    ser_hex16_ax()
+    a.emit(0x89, 0xD8); ser_hex16_ax(); ser_nl()
+
+    # S3 0x3C6 DAC PEL mask default (0xFF) + CR4A HGC color stack read auto-increment (11,22,33)
+    in8(0x3C6); a.emit(0x50)
+    ser_puts("s_s3_dacm")
+    a.emit(0x58); ser_hex8_al(); ser_nl()
+
+    crtc_rd(0x45)  # reset HGC stack pointers to 0
+    crtc_wr(0x4A, 0x11); crtc_wr(0x4A, 0x22); crtc_wr(0x4A, 0x33)
+    crtc_rd(0x45)  # reset to 0 for readback
+    crtc_rd(0x4A); a.emit(0x50)
+    crtc_rd(0x4A); a.emit(0x50)
+    crtc_rd(0x4A); a.emit(0x50)
+    ser_puts("s_s3_cr4a")
+    a.emit(0x5B); a.emit(0x59); a.emit(0x58)  # al=11, cl=22, bl=33
+    ser_hex8_al()
+    a.emit(0x88, 0xC8); ser_hex8_al()
+    a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
 
     # 8514/A CMD_POLY (0x60B3) solid scanline fill from (20,210) to (26,214) color=0xA5 + readback at (22,212)
     a.mov_dx(0xA6E8); a.mov_ax(0x00A5); a.out_dx_ax()
@@ -379,7 +421,19 @@ def build_hwprobe_com() -> bytes:
     a.emit(0x88, 0xD8); ser_hex8_al()
     ser_nl()
 
-    # DSP 0xF2 force 8-bit IRQ -> check mixer 0x82 bit 0, then ack via 0x22E
+    # DSP 0xD8 speaker status (0xD1 -> FF, 0xD3 -> 00) & DSP 0x08 ASP probe (0x08, 0x04 -> FF)
+    a.mov_al(0xD1); a.call("sb_write")
+    a.mov_al(0xD8); a.call("sb_write"); a.call("sb_read"); a.emit(0x50)
+    a.mov_al(0xD3); a.call("sb_write")
+    a.mov_al(0xD8); a.call("sb_write"); a.call("sb_read"); a.emit(0x50)
+    a.mov_al(0x08); a.call("sb_write"); a.mov_al(0x04); a.call("sb_write"); a.call("sb_read"); a.emit(0x50)
+    ser_puts("s_sb_d808")
+    a.emit(0x5B); a.emit(0x59); a.emit(0x58)  # al=FF(on), cl=00(off), bl=FF(asp)
+    ser_hex8_al()
+    a.emit(0x88, 0xC8); ser_hex8_al()
+    a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
+
+    # DSP 0xF2 force 8-bit IRQ -> check mixer 0x82 bit 0 (0x21), then ack via 0x22E
     a.mov_al(0xF2); a.call("sb_write")
     a.call("io_delay")
     out8(0x224, 0x82); in8(0x225); a.emit(0x50)
@@ -387,23 +441,38 @@ def build_hwprobe_com() -> bytes:
     ser_puts("s_sb_m82")
     a.emit(0x58); ser_hex8_al(); ser_nl()
 
+    # Dynamic SB16 Mixer 0x80 IRQ rebinding (IRQ5=0x02 -> 0xF2, restore IRQ7=0x04 -> 0xF4)
+    out8(0x224, 0x80); out8(0x225, 0x02)
+    out8(0x224, 0x80); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x80); out8(0x225, 0x04)
+    out8(0x224, 0x80); in8(0x225); a.emit(0x50)
+    ser_puts("s_sb_irqdyn")
+    a.emit(0x5B); a.emit(0x58)
+    ser_hex8_al(); a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
+
     # --- TEST 3: Dual-Bank OPL3 (0x388-0x38B) ---
-    # Status read before timers (OPL3 returns bits 1..2 = 0)
+    # Status read before timers (OPL3 returns 0x00) + 0x38A bus float readback (0xFF)
     opl_wr(0x388, 0x04, 0x60)
     opl_wr(0x388, 0x04, 0x80)
     in8(0x388); a.emit(0x50)
     ser_puts("s_opl_st0")
     a.emit(0x58); ser_hex8_al(); ser_nl()
+    in8(0x38A); a.emit(0x50)
+    ser_puts("s_opl_38a")
+    a.emit(0x58); ser_hex8_al(); ser_nl()
 
-    # Timer 1 overflow check
+    # Real 80 us Timer 1 check: immediate read right after start MUST be 0x00 (NOT instant overflow!),
+    # then after 1 BIOS tick (~55 ms >> 80 us) MUST be 0xC0!
     opl_wr(0x388, 0x02, 0xFF)
     opl_wr(0x388, 0x04, 0x21)
-    a.mov_cx(0x2000); a.call("spin_cx")
-    in8(0x388); a.emit(0x50)
+    in8(0x388); a.emit(0x50)  # immediate (~0 us) -> 0x00
+    a.mov_cx(1); a.call("wait_ticks")
+    in8(0x388); a.emit(0x50)  # after ~55 ms -> 0xC0
     opl_wr(0x388, 0x04, 0x60)
     opl_wr(0x388, 0x04, 0x80)
     ser_puts("s_opl_st1")
-    a.emit(0x58); ser_hex8_al(); ser_nl()
+    a.emit(0x5B); a.emit(0x58)  # al=imm(00), bl=after(C0)
+    ser_hex8_al(); a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
 
     # Play audible FM tone strictly on OPL3 BANK 1 (0x38A/0x38B) so we verify Bank 1 synthesis!
     opl_wr(0x38A, 0x05, 0x01)  # Enable OPL3 mode
@@ -449,18 +518,26 @@ def build_hwprobe_com() -> bytes:
     ser_puts("s_mpu_st0")
     a.emit(0x58); ser_hex8_al(); ser_nl()
 
-    # Reset 0xFF -> check status 0x00 -> read data 0xFE -> check status 0x80
+    # Reset 0xFF -> check status 0x00 + SB16 mixer 0x82 bit2 (0x24) -> read data 0xFE -> check status 0x80 + mixer 0x82 (0x20)
     out8(0x331, 0xFF)
     in8(0x331); a.emit(0x50)
+    out8(0x224, 0x82); in8(0x225); a.emit(0x50)  # mpu irq bit 2 = 0x24
     in8(0x330); a.emit(0x50)
+    out8(0x224, 0x82); in8(0x225); a.emit(0x50)  # mpu irq cleared = 0x20
     in8(0x331); a.emit(0x50)
     ser_puts("s_mpu_rst")
-    a.emit(0x5B)  # st_after
-    a.emit(0x59)  # data (cl)
-    a.emit(0x58)  # st_ack (al)
+    a.emit(0x5B)  # bl = st_after (80)
+    a.emit(0x5A)  # dl = m82_after (20)
+    a.emit(0x59)  # cl = data (FE)
+    a.emit(0x5F)  # di_lo = m82_before (24)
+    a.emit(0x58)  # al = st_ack (00)
     ser_hex8_al()
-    a.emit(0x88, 0xC8); ser_hex8_al()  # cl
-    a.emit(0x88, 0xD8); ser_hex8_al()  # bl
+    a.emit(0x88, 0xC8); ser_hex8_al()  # cl = FE
+    a.emit(0x88, 0xD8); ser_hex8_al()  # bl = 80
+    ser_nl()
+    ser_puts("s_mpu_irq")
+    a.emit(0x89, 0xF8); ser_hex8_al()  # m82_before = 24
+    a.emit(0x88, 0xD0); ser_hex8_al()  # m82_after = 20
     ser_nl()
 
     # Enter UART mode 0x3F -> ACK 0xFE -> send MIDI Note-On 90 3C 7F
@@ -477,15 +554,86 @@ def build_hwprobe_com() -> bytes:
     in8(0x61); a.emit(0x0C, 0x03); a.out_dx_al()
     a.mov_cx(5); a.call("wait_ticks")  # ~0.27s PC speaker beep
     in8(0x61); a.emit(0x24, 0xFC); a.out_dx_al()
+    # Check PIT Ch2 GATE2=0 forces OUT2=1 (0x61 bit 5 == 1) in Mode 3!
+    in8(0x61); a.emit(0x50)
+    ser_puts("s_pit_g0")
+    a.emit(0x58); ser_hex8_al(); ser_nl()
     ser_puts("s_pcspk_ok"); ser_nl()
 
+    # --- TEST 5c: RTC Reg C PF sets with PIE=0 ---
+    out8(0x70, 0x0B); in8(0x71); a.emit(0x24, 0xBF); a.emit(0x50)  # clear PIE (bit 6)
+    out8(0x70, 0x0B); a.emit(0x58); a.mov_dx(0x71); a.out_dx_al()
+    out8(0x70, 0x0C); in8(0x71)  # clear stale PF
+    a.mov_cx(1); a.call("wait_ticks")  # wait ~55ms >> 976us (1024Hz default)
+    out8(0x70, 0x0C); in8(0x71); a.emit(0x50)
+    ser_puts("s_rtc_pf")
+    a.emit(0x58); ser_hex8_al(); ser_nl()
+
+    # --- TEST 5d: MiSTer SYSCTL (0x8888..0x888F) ---
+    ser_puts("s_sysctl")
+    in8(0x888A); ser_hex8_al()  # 'Z' (5A)
+    in8(0x888B); ser_hex8_al()  # '4' (34)
+    in8(0x888C); ser_hex8_al()  # '8' (38)
+    in8(0x888D); ser_hex8_al()  # '6' (36)
+    a.mov_dx(0x8888); a.mov_ax(0xA183); a.out_dx_ax()  # commit control=0x83
+    in8(0x8888); ser_hex8_al()  # read back 0x83
+    a.mov_dx(0x8888); a.mov_ax(0xA100); a.out_dx_ax()  # restore 0x00
+    ser_nl()
+
     # --- TEST 6: Direct ATAPI CD-DA + CUE + PREGAP tests on Secondary Master (0x170) ---
+    # 6.0 First verify one-shot UNIT ATTENTION on fresh IMGSET mount via TEST UNIT READY + REQUEST SENSE!
+    a.mov_si_lbl("pkt_tur"); a.call("atapi_nondata"); a.emit(0x50)
+    a.mov_si_lbl("pkt_sense"); a.mov_cx(18); a.call("atapi_in")
+    ser_puts("s_atapi_ua")
+    a.emit(0x58); ser_hex8_al()  # TUR status (bit 0 = ERR)
+    a.mov_si_lbl("atapi_buf")
+    a.emit(0x8A, 0x44, 0x02); ser_hex8_al()  # sense key (06)
+    a.emit(0x8A, 0x44, 0x0C); ser_hex8_al()  # ASC (28)
+    ser_nl()
+
     # 6a. READ TOC Format 0 (MSF, start_track=0x09, len=12) on Full Tilt! 2 (mounted by batch before HWPROBE!)
     a.mov_si_lbl("pkt_toc0_t9")
     a.mov_cx(12)
     a.call("atapi_in")
     ser_puts("s_toc0_t9")
     a.mov_si_lbl("atapi_buf"); a.mov_cx(12); a.call("ser_hex_buf"); ser_nl()
+
+    # 6a2. READ TOC Format 1 (Multi-Session, MSF=1) -> must return 00:02:00 (00000200) + DATA ctrl 0x14!
+    a.mov_si_lbl("pkt_toc1_msf")
+    a.mov_cx(12)
+    a.call("atapi_in")
+    ser_puts("s_toc1_msf")
+    a.mov_si_lbl("atapi_buf"); a.mov_cx(12); a.call("ser_hex_buf"); ser_nl()
+
+    # 6a3. ATAPI 0x2B SEEK to Audio Track 09 LBA 96926 (0x017A9E) + 0x42 READ SUB-CHANNEL verify!
+    a.mov_si_lbl("pkt_seek_t9"); a.call("atapi_nondata"); a.emit(0x50)
+    a.mov_si_lbl("pkt_subq1"); a.mov_cx(16); a.call("atapi_in")
+    ser_puts("s_seek_t9")
+    a.emit(0x58); ser_hex8_al()  # status (no ERR!)
+    a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x06); ser_hex8_al()  # track = 09!
+    ser_nl()
+
+    # 6a4. ATAPI 0x42 READ SUB-CHANNEL fmt=0x02 (UPC) -> 24B, fmt=02, MCVAL=00
+    a.mov_si_lbl("pkt_subq_upc"); a.mov_cx(24); a.call("atapi_in")
+    ser_puts("s_subq_upc")
+    a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x03); ser_hex8_al()  # len=14 (20)
+    a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x04); ser_hex8_al()  # fmt=02
+    a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x08); ser_hex8_al()  # MCVAL=00
+    ser_nl()
+
+    # 6a5. ATAPI 0x5A MODE SENSE Page 0x3F (All Pages) -> total len = 60 (0x003C)
+    a.mov_si_lbl("pkt_ms_all"); a.mov_cx(62); a.call("atapi_in")
+    ser_puts("s_ms_all")
+    a.mov_si_lbl("atapi_buf"); a.mov_cx(2); a.call("ser_hex_buf"); ser_nl()
+
+    # 6a6. ATAPI 0x47 PLAY AUDIO MSF on DATA Track 1 (00:02:00 -> 00:05:00) MUST reject with sense 0x05 / ASC 0x64!
+    a.mov_si_lbl("pkt_play_data"); a.call("atapi_nondata"); a.emit(0x50)
+    a.mov_si_lbl("pkt_sense"); a.mov_cx(18); a.call("atapi_in")
+    ser_puts("s_play_data")
+    a.emit(0x58); ser_hex8_al()  # ERR bit 0 set
+    a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x02); ser_hex8_al()  # sense=05
+    a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x0C); ser_hex8_al()  # asc=64
+    ser_nl()
 
     # 6b. READ TOC Format 2 (Raw TOC, len=48)
     a.mov_si_lbl("pkt_toc2")
@@ -785,7 +933,11 @@ def build_hwprobe_com() -> bytes:
         ("s_s3_cr6a", "S3_CR6A="),
         ("s_s3_advfunc", "S3_ADVFUNC="),
         ("s_s3_gpstat", "S3_GPSTAT="),
+        ("s_s3_gpda", "S3_GPDA="),
         ("s_s3_ptrd", "S3_PTRD="),
+        ("s_s3_neg", "S3_NEG="),
+        ("s_s3_dacm", "S3_DACM="),
+        ("s_s3_cr4a", "S3_CR4A="),
         ("s_s3_poly", "S3_POLY="),
         ("s_s3_line", "S3_LINE="),
         ("s_s3_autoinc", "S3_AUTOINC="),
@@ -797,14 +949,27 @@ def build_hwprobe_com() -> bytes:
         ("s_sb_m81", "SB_M81="),
         ("s_sbp_couple", "SBP_COUPLE="),
         ("s_sb_couple", "SB_COUPLE="),
+        ("s_sb_d808", "SB_D808="),
         ("s_sb_m82", "SB_M82="),
+        ("s_sb_irqdyn", "SB_IRQDYN="),
         ("s_opl_st0", "OPL_ST0="),
+        ("s_opl_38a", "OPL_38A="),
         ("s_opl_st1", "OPL_ST1="),
         ("s_mpu_st0", "MPU_ST0="),
         ("s_mpu_rst", "MPU_RST="),
+        ("s_mpu_irq", "MPU_IRQ="),
         ("s_mpu_uart", "MPU_UART="),
+        ("s_pit_g0", "PIT_G0="),
         ("s_pcspk_ok", "PCSPK=OK"),
+        ("s_rtc_pf", "RTC_PF="),
+        ("s_sysctl", "SYSCTL="),
+        ("s_atapi_ua", "ATAPI_UA="),
         ("s_toc0_t9", "ATAPI_TOC0_T9="),
+        ("s_toc1_msf", "ATAPI_TOC1_MSF="),
+        ("s_seek_t9", "ATAPI_SEEK_T9="),
+        ("s_subq_upc", "ATAPI_SUBQ_UPC="),
+        ("s_ms_all", "ATAPI_MS_ALL="),
+        ("s_play_data", "ATAPI_PLAY_DATA="),
         ("s_toc2", "ATAPI_TOC2="),
         ("s_discinfo_last", "ATAPI_DISCINFO_LAST="),
         ("s_ms_p0", "ATAPI_MS_P0="),
@@ -824,7 +989,14 @@ def build_hwprobe_com() -> bytes:
 
     # ATAPI 12-byte CDB packets
     pkts = {
+        "pkt_tur":      bytes([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+        "pkt_sense":    bytes([0x03, 0x00, 0x00, 0x00, 18,   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
         "pkt_toc0_t9":  bytes([0x43, 0x02, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x0C, 0x00, 0x00, 0x00]),
+        "pkt_toc1_msf": bytes([0x43, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00]),
+        "pkt_seek_t9":  bytes([0x2B, 0x00, 0x00, 0x01, 0x7A, 0x9E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+        "pkt_subq_upc": bytes([0x42, 0x02, 0x40, 0x02, 0x00, 0x00, 0x00, 0x00, 0x18, 0x00, 0x00, 0x00]),
+        "pkt_ms_all":   bytes([0x5A, 0x00, 0x3F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3E, 0x00, 0x00, 0x00]),
+        "pkt_play_data":bytes([0x47, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00]),
         "pkt_toc2":     bytes([0x43, 0x02, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x00, 0x00, 0x00]),
         "pkt_discinfo": bytes([0x51, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x22, 0x00, 0x00, 0x00]),
         "pkt_ms_p0":    bytes([0x5A, 0x00, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x18, 0x00, 0x00, 0x00]),
@@ -969,6 +1141,7 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
             "-device", "adlib,audiodev=snd0",
             "-device", "mister-mpu401",
             "-device", "mister-joystick",
+            "-device", "mister-sysctl",
             "-serial", f"file:{ser_log}",
             "-display", "none",
             "-monitor", f"unix:{mon_sock},server,nowait",
@@ -1032,30 +1205,51 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
         chk("S3 7-bit CR6A (non-masked 0x5F)", kv.get("S3_CR6A") == "5F", f"got={kv.get('S3_CR6A')}")
         chk("S3 8514/A ADVFUNC_CNTL 0x4AE8 I/O R/W (0x0001)", kv.get("S3_ADVFUNC") == "0001", f"got={kv.get('S3_ADVFUNC')}")
         chk("S3 8514/A GP_STAT Idle (0x0400)", kv.get("S3_GPSTAT") == "0400", f"got={kv.get('S3_GPSTAT')}")
+        chk("S3 8514/A GP_STAT[8] DATA_AVAIL during PIX_TRANS read (0x0500)", kv.get("S3_GPDA") == "0500", f"got={kv.get('S3_GPDA')}")
         chk("S3 8514/A Screen-to-CPU PIX_TRANS readback (5A5A5A5A)", kv.get("S3_PTRD") == "5A5A5A5A", f"got={kv.get('S3_PTRD')}")
+        chk("S3 12-bit signed negative RECT + CUR_X preserved (0FFC7777)", kv.get("S3_NEG") == "0FFC7777", f"got={kv.get('S3_NEG')}")
+        chk("S3 0x3C6 DAC PEL Mask default (0xFF)", kv.get("S3_DACM") == "FF", f"got={kv.get('S3_DACM')}")
+        chk("S3 CR4A HGC color stack read auto-increment (112233)", kv.get("S3_CR4A") == "112233", f"got={kv.get('S3_CR4A')}")
         chk("S3 8514/A CMD_POLY solid scanline fill (A5A5)", kv.get("S3_POLY") == "A5A5", f"got={kv.get('S3_POLY')}")
         chk("S3 8514/A Bresenham line DESTY_AXSTP/DESTX_DIASTP (3C)", kv.get("S3_LINE") == "3C", f"got={kv.get('S3_LINE')}")
         chk("S3 8514/A 0xBEE8 read_sel auto-increment (01DF027F)", kv.get("S3_AUTOINC") == "01DF027F", f"got={kv.get('S3_AUTOINC')}")
         chk("IBM PC Gameport 0x201 RC one-shot (FF -> F0)", kv.get("JOY_201") == "FFF0", f"got={kv.get('JOY_201')}")
         chk("SB16 DSP Reset (0xAA)", kv.get("SB_RST") == "AA", f"got={kv.get('SB_RST')}")
         chk("SB16 DSP Version (4.05)", kv.get("SB_VER") == "0405", f"got={kv.get('SB_VER')}")
-        chk("SB16 Mixer 0x80 after SBCTL.EXE I7 T6", kv.get("SB_M80_INIT") == "04", f"got={kv.get('SB_M80_INIT')}")
-        chk("SB16 Mixer 0x80 preserves IRQ7 on 0xAE/0xAD", kv.get("SB_M80_AFTER") == "04", f"got={kv.get('SB_M80_AFTER')}")
+        chk("SB16 Mixer 0x80 CT1745 IRQ7 (0xF4)", kv.get("SB_M80_INIT") == "F4", f"got={kv.get('SB_M80_INIT')}")
+        chk("SB16 Mixer 0x80 preserves IRQ7 on 0xAE/0xAD (0xF4)", kv.get("SB_M80_AFTER") == "F4", f"got={kv.get('SB_M80_AFTER')}")
         chk("SB16 Mixer 0x81 (DMA1 + HDMA5 = 0x22)", kv.get("SB_M81") == "22", f"got={kv.get('SB_M81')}")
         chk("SBPro 0xAD CT1345 3-bit Mixer coupling (D8D8E8E8)", kv.get("SBP_COUPLE") == "D8D8E8E8", f"got={kv.get('SBP_COUPLE')}")
         chk("SB16 0xAE CT1745 4-bit Mixer coupling (A8A8C8C8)", kv.get("SB_COUPLE") == "A8A8C8C8", f"got={kv.get('SB_COUPLE')}")
-        chk("SB16 8-bit IRQ7 status (0x82 bit0=1)", (int(kv.get("SB_M82", "0"), 16) & 1) == 1, f"got={kv.get('SB_M82')}")
+        chk("SB16 DSP 0xD8 speaker status + 0x08 ASP probe (FF00FF)", kv.get("SB_D808") == "FF00FF", f"got={kv.get('SB_D808')}")
+        chk("SB16 8-bit IRQ7 status (0x82 = 0x21)", kv.get("SB_M82") == "21", f"got={kv.get('SB_M82')}")
+        chk("SB16 Mixer 0x80 dynamic IRQ rebinding (F2 -> F4)", kv.get("SB_IRQDYN") == "F2F4", f"got={kv.get('SB_IRQDYN')}")
         chk("OPL3 Status signature (bits 1..2 == 0)", (int(kv.get("OPL_ST0", "FF"), 16) & 0xE6) == 0x00, f"got={kv.get('OPL_ST0')}")
-        chk("OPL3 Timer 1 overflow (0xC0)", (int(kv.get("OPL_ST1", "0"), 16) & 0xC0) == 0xC0, f"got={kv.get('OPL_ST1')}")
+        chk("OPL3 0x38A bus float readback (0xFF)", kv.get("OPL_38A") == "FF", f"got={kv.get('OPL_38A')}")
+        chk("OPL3 Real 80us Timer 1 (00 at 0us -> C0 after wait)", kv.get("OPL_ST1") == "00C0", f"got={kv.get('OPL_ST1')}")
         chk("MPU-401 Initial status (0x80)", kv.get("MPU_ST0") == "80", f"got={kv.get('MPU_ST0')}")
         chk("MPU-401 Reset 0xFF -> st=00 data=FE st=80", kv.get("MPU_RST") == "00FE80", f"got={kv.get('MPU_RST')}")
+        chk("MPU-401 Shared SB16 Mixer 0x82 bit2 IRQ (24 -> 20)", kv.get("MPU_IRQ") == "2420", f"got={kv.get('MPU_IRQ')}")
         chk("MPU-401 UART 0x3F -> ACK=FE", kv.get("MPU_UART") == "FE", f"got={kv.get('MPU_UART')}")
+        chk("PIT Ch2 GATE2=0 forces OUT2=1 (0x61 bit5)", (int(kv.get("PIT_G0", "0"), 16) & 0x20) == 0x20, f"got={kv.get('PIT_G0')}")
         chk("PC Speaker PIT Ch2 executed", kv.get("PCSPK") == "OK", f"got={kv.get('PCSPK')}")
+        chk("RTC Reg C PF sets with PIE=0 (bit6=1)", (int(kv.get("RTC_PF", "0"), 16) & 0x40) == 0x40, f"got={kv.get('RTC_PF')}")
+        chk("MiSTer SYSCTL 0x8888..0x888F (Z486 + commit 0x83)", kv.get("SYSCTL") == "5A34383683", f"got={kv.get('SYSCTL')}")
 
         # ATAPI checks
+        ua = kv.get("ATAPI_UA", "")
+        chk("ATAPI IMGSET one-shot UNIT ATTENTION (ERR + 06/28)", len(ua) == 6 and (int(ua[:2], 16) & 1) == 1 and ua[2:6] == "0628", f"got={ua}")
         toc0 = kv.get("ATAPI_TOC0_T9", "")
         # bytes: [lenH lenL first=01 last=17] [00 ctrl=10 trk=09 00] [00 M=15 S=22 F=1A]
         chk("ATAPI READ TOC fmt=0 Track 09 MSF=21:34:26", toc0[4:8] == "0117" and toc0[10:24] == "1009000015221A", f"got={toc0}")
+        toc1 = kv.get("ATAPI_TOC1_MSF", "")
+        chk("ATAPI READ TOC fmt=1 Multi-Session MSF=00:02:00", toc1[10:14] == "1401" and toc1[16:24] == "00000200", f"got={toc1}")
+        seek_t9 = kv.get("ATAPI_SEEK_T9", "")
+        chk("ATAPI 0x2B SEEK to Audio Track 09 + SubQ head pos", len(seek_t9) == 4 and (int(seek_t9[:2], 16) & 1) == 0 and seek_t9[2:4] == "09", f"got={seek_t9}")
+        chk("ATAPI 0x42 READ SUB-CHANNEL fmt=0x02 UPC (140200)", kv.get("ATAPI_SUBQ_UPC") == "140200", f"got={kv.get('ATAPI_SUBQ_UPC')}")
+        chk("ATAPI 0x5A MODE SENSE Page 0x3F All Pages (003C)", kv.get("ATAPI_MS_ALL") == "003C", f"got={kv.get('ATAPI_MS_ALL')}")
+        pd = kv.get("ATAPI_PLAY_DATA", "")
+        chk("ATAPI 0x47 PLAY AUDIO on DATA Track rejected (05/64)", len(pd) == 6 and (int(pd[:2], 16) & 1) == 1 and pd[2:6] == "0564", f"got={pd}")
         toc2 = kv.get("ATAPI_TOC2", "")
         # Raw TOC: A0 first=01 at byte 12 (hex 24), A1 last=17 at byte 23 (hex 46)
         chk("ATAPI READ TOC fmt=2 Raw TOC (A0=01, A1=17)", toc2[14:16] == "A0" and toc2[24:26] == "01" and toc2[36:38] == "A1" and toc2[46:48] == "17", f"got={toc2[:52]}")

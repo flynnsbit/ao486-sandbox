@@ -264,7 +264,6 @@ static void mister_imgset_bh(void *opaque)
         goto done;
     }
 
-    bool had_media = is_cd && blk_is_inserted(blk_by_name(qemu_dev));
     if (is_cd) {
         mister_cdda_stop(s);
     }
@@ -300,13 +299,13 @@ static void mister_imgset_bh(void *opaque)
         mister_log_event(mister_dev, req->req_path, resolved, fmt, "error", emsg);
         error_free(err);
     } else {
-        /* If replacing an already-inserted disc, use one-shot UNIT_ATTENTION
-         * (cdrom_changed=3) so SHSUCDX flushes its cached directory without
-         * getting stuck. On initial insert from empty, make immediately ready. */
+        /* Always use one-shot UNIT_ATTENTION (cdrom_changed=3) on CD mount so
+         * VIDE-CDD.SYS / MSCDEX / SHSUCDX flush cached disc/empty-drive state
+         * without getting stuck (atapi.c auto-clears 3 -> 4 -> 0). */
         if (is_cd) {
             s->sense_key = 0;
             s->asc = 0;
-            s->cdrom_changed = had_media ? 3 : 0;
+            s->cdrom_changed = 3;
         }
         mister_log_event(mister_dev, req->req_path, resolved, fmt, "mounted", NULL);
     }

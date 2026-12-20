@@ -25,6 +25,7 @@
 #include "hw/ide/ide-bus.h"
 #include "ide-internal.h"
 
+extern uint32_t bdrv_cue_get_leadout_lba(BlockDriverState *bs);
 extern bool bdrv_cue_find_track(BlockDriverState *bs, uint32_t lba,
                                 uint8_t *track_out, uint8_t *is_audio_out,
                                 uint32_t *track_start_lba_out);
@@ -34,7 +35,8 @@ extern ssize_t bdrv_cue_read_audio_sector(BlockDriverState *bs, uint32_t lba,
                                           uint8_t *buf_2352);
 
 void mister_cdda_stop(IDEState *s);
-void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r);
+void mister_cdda_seek(IDEState *s, uint32_t lba);
+void mister_cdda_set_sb_vol(uint32_t gain_l, uint32_t gain_r);
 int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);
 void mister_cdda_play_audio(IDEState *s, uint8_t *buf);
 int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf, int action);
@@ -57,15 +59,17 @@ typedef struct MisterCddaState {
     uint32_t play_origin_lba;
 
     uint32_t sec_pos;       /* Byte offset [0..2352) in sec_buf */
-    uint32_t cached_lba;    /* Sector loaded into sec_buf, or UINT32_MAX */
+    uint32_t cached_lba;    /* Sector loaded into raw_sec_buf, or UINT32_MAX */
+    bool remix_dirty;       /* Re-apply volume/routing to raw_sec_buf without resetting sec_pos */
+    uint8_t raw_sec_buf[CDDA_SECTOR_BYTES];
     uint8_t sec_buf[CDDA_SECTOR_BYTES];
 
     /* ATAPI Mode Page 0x0E (CD-ROM Audio Control) routing & volume */
     uint8_t port_sel[4];
     uint8_t port_vol[4];
-    /* SB16 CT1745 Mixer CD volume (0..255, coupled from mixer regs 0x36/0x37 & 0x3C) */
-    uint8_t sb_vol_l;
-    uint8_t sb_vol_r;
+    /* SB16 CT1745 Mixer CD gain (0..65536 fixed-point, exact logarithmic LUT) */
+    uint32_t sb_gain_l;
+    uint32_t sb_gain_r;
     int mode_select_len;
 } MisterCddaState;
 
@@ -74,16 +78,23 @@ static MisterCddaState cdda = {
     .cached_lba = UINT32_MAX,
     .port_sel = { 0x01, 0x02, 0x00, 0x00 },
     .port_vol = { 0xff, 0xff, 0x00, 0x00 },
-    .sb_vol_l = 0xff,
-    .sb_vol_r = 0xff,
+    .sb_gain_l = 65536U,
+    .sb_gain_r = 65536U,
 };
 
-void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r)
+void mister_cdda_set_sb_vol(uint32_t gain_l, uint32_t gain_r)
 {
-    if (cdda.sb_vol_l != vol_l || cdda.sb_vol_r != vol_r) {
-        cdda.sb_vol_l = vol_l;
-        cdda.sb_vol_r = vol_r;
-        cdda.cached_lba = UINT32_MAX;
+    if (gain_l > 65536U) {
+        gain_l = 65536U;
+    }
+    if (gain_r > 65536U) {
+        gain_r = 65536U;
+    }
+    if (cdda.sb_gain_l != gain_l || cdda.sb_gain_r != gain_r) {
+        cdda.sb_gain_l = gain_l;
+        cdda.sb_gain_r = gain_r;
+        /* Re-mix in place on next callback WITHOUT resetting sec_pos! */
+        cdda.remix_dirty = true;
     }
 }
 
@@ -119,23 +130,26 @@ static inline int16_t clamp_s16(int32_t v)
     return (int16_t)v;
 }
 
-static void mister_cdda_mix_sector(uint8_t *raw_2352)
+static void mister_cdda_mix_sector(const uint8_t *raw_2352, uint8_t *out_2352)
 {
     uint8_t sel_l = cdda.port_sel[0] & 0x03;
     uint8_t sel_r = cdda.port_sel[1] & 0x03;
-    uint32_t eff_l = ((uint32_t)cdda.port_vol[0] * (uint32_t)cdda.sb_vol_l) / 255U;
-    uint32_t eff_r = ((uint32_t)cdda.port_vol[1] * (uint32_t)cdda.sb_vol_r) / 255U;
+    /* 16-bit fixed-point gain (0..65536), combining ATAPI Mode Page 0x0E & SB16 CT1745 LUT */
+    uint32_t eff_l = (uint32_t)(((uint64_t)cdda.port_vol[0] * cdda.sb_gain_l) / 255ULL);
+    uint32_t eff_r = (uint32_t)(((uint64_t)cdda.port_vol[1] * cdda.sb_gain_r) / 255ULL);
 
     /* Fast path: default stereo pass-through at full volume */
-    if (sel_l == 0x01 && sel_r == 0x02 && eff_l == 255U && eff_r == 255U) {
+    if (sel_l == 0x01 && sel_r == 0x02 && eff_l >= 65536U && eff_r >= 65536U) {
+        memcpy(out_2352, raw_2352, CDDA_SECTOR_BYTES);
         return;
     }
 
-    int16_t *samples = (int16_t *)raw_2352;
+    const int16_t *in_s = (const int16_t *)raw_2352;
+    int16_t *out_s = (int16_t *)out_2352;
     const int pairs = CDDA_SECTOR_BYTES / 4;
     for (int i = 0; i < pairs; i++) {
-        int32_t in_l = (int16_t)le16_to_cpu((uint16_t)samples[i * 2]);
-        int32_t in_r = (int16_t)le16_to_cpu((uint16_t)samples[i * 2 + 1]);
+        int32_t in_l = (int16_t)le16_to_cpu((uint16_t)in_s[i * 2]);
+        int32_t in_r = (int16_t)le16_to_cpu((uint16_t)in_s[i * 2 + 1]);
 
         int32_t out_l = 0;
         if (sel_l & 0x01) {
@@ -144,7 +158,7 @@ static void mister_cdda_mix_sector(uint8_t *raw_2352)
         if (sel_l & 0x02) {
             out_l += in_r;
         }
-        out_l = (out_l * (int32_t)eff_l) / 255;
+        out_l = (int32_t)(((int64_t)out_l * (int64_t)eff_l) >> 16);
 
         int32_t out_r = 0;
         if (sel_r & 0x01) {
@@ -153,10 +167,10 @@ static void mister_cdda_mix_sector(uint8_t *raw_2352)
         if (sel_r & 0x02) {
             out_r += in_r;
         }
-        out_r = (out_r * (int32_t)eff_r) / 255;
+        out_r = (int32_t)(((int64_t)out_r * (int64_t)eff_r) >> 16);
 
-        samples[i * 2]     = (int16_t)cpu_to_le16((uint16_t)clamp_s16(out_l));
-        samples[i * 2 + 1] = (int16_t)cpu_to_le16((uint16_t)clamp_s16(out_r));
+        out_s[i * 2]     = (int16_t)cpu_to_le16((uint16_t)clamp_s16(out_l));
+        out_s[i * 2 + 1] = (int16_t)cpu_to_le16((uint16_t)clamp_s16(out_r));
     }
 }
 
@@ -181,10 +195,15 @@ static void mister_cdda_audio_cb(void *opaque, int avail)
                 }
                 return;
             }
-            bdrv_cue_read_audio_sector(blk_bs(st->ide->blk), st->cur_lba, st->sec_buf);
-            mister_cdda_mix_sector(st->sec_buf);
+            bdrv_cue_read_audio_sector(blk_bs(st->ide->blk), st->cur_lba, st->raw_sec_buf);
+            mister_cdda_mix_sector(st->raw_sec_buf, st->sec_buf);
             st->cached_lba = st->cur_lba;
+            st->remix_dirty = false;
             st->sec_pos = 0;
+        } else if (st->remix_dirty) {
+            /* Live volume / routing change: re-mix in place without resetting sec_pos! */
+            mister_cdda_mix_sector(st->raw_sec_buf, st->sec_buf);
+            st->remix_dirty = false;
         }
 
         int rem = CDDA_SECTOR_BYTES - (int)st->sec_pos;
@@ -310,11 +329,41 @@ void mister_cdda_stop(IDEState *s)
     cdda.status = 0x15;
     cdda.sec_pos = 0;
     cdda.cached_lba = UINT32_MAX;
+    cdda.remix_dirty = false;
     mister_cdda_set_voice_active(false);
 }
 
-static void mister_cdda_start_range(IDEState *s, uint32_t start_lba, uint32_t end_lba)
+void mister_cdda_seek(IDEState *s, uint32_t lba)
 {
+    mister_cdda_stop(s);
+    cdda.ide = s;
+    cdda.cur_lba = lba;
+    cdda.start_lba = lba;
+    cdda.paused_lba = lba;
+}
+
+static bool mister_cdda_start_range(IDEState *s, uint32_t start_lba, uint32_t end_lba)
+{
+    if (s && s->blk && blk_is_inserted(s->blk)) {
+        BlockDriverState *bs = blk_bs(s->blk);
+        uint32_t leadout = bdrv_cue_get_leadout_lba(bs);
+        if (leadout > 0) {
+            if (start_lba >= leadout) {
+                ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);
+                return false;
+            }
+            if (end_lba > leadout) {
+                end_lba = leadout;
+            }
+            uint8_t is_audio = 1;
+            if (bdrv_cue_find_track(bs, start_lba, NULL, &is_audio, NULL) && !is_audio) {
+                /* SFF-8020i: Playing a DATA track returns ILLEGAL MODE FOR THIS TRACK (0x64) */
+                ide_atapi_cmd_error(s, ILLEGAL_REQUEST, 0x64);
+                return false;
+            }
+        }
+    }
+
     cdda.ide = s;
     cdda.start_lba = start_lba;
     cdda.play_origin_lba = start_lba;
@@ -322,6 +371,7 @@ static void mister_cdda_start_range(IDEState *s, uint32_t start_lba, uint32_t en
     cdda.end_lba = end_lba;
     cdda.sec_pos = 0;
     cdda.cached_lba = UINT32_MAX;
+    cdda.remix_dirty = false;
     cdda.start_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
 
     if (end_lba > start_lba) {
@@ -332,6 +382,7 @@ static void mister_cdda_start_range(IDEState *s, uint32_t start_lba, uint32_t en
         cdda.status = 0x13;
         mister_cdda_set_voice_active(false);
     }
+    return true;
 }
 
 int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf)
@@ -341,9 +392,13 @@ int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf)
     uint8_t fmt = buf[3];
     uint32_t cur_lba = cdda_current_lba();
 
-    uint8_t reply[16];
+    uint8_t reply[48];
     memset(reply, 0, sizeof(reply));
     reply[1] = (uint8_t)cdda.status;
+    /* SFF-8020i Table 78: 0x13 (Completed) is reported once, then clears to 0x15 */
+    if (cdda.status == 0x13) {
+        cdda.status = 0x15;
+    }
 
     if (!subq) {
         memcpy(buf, reply, 4);
@@ -352,7 +407,7 @@ int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf)
 
     if (fmt == 0x00 || fmt == 0x01) {
         uint8_t trk_num = 1;
-        uint8_t is_audio = (cdda.status == 0x11 || cdda.status == 0x12) ? 1 : 0;
+        uint8_t is_audio = (reply[1] == 0x11 || reply[1] == 0x12) ? 1 : 0;
         uint32_t trk_start = cdda.start_lba;
 
         if (s->blk && blk_is_inserted(s->blk)) {
@@ -363,9 +418,10 @@ int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf)
         }
 
         uint32_t rel_lba = cur_lba >= trk_start ? cur_lba - trk_start : 0;
+        int total_len = (fmt == 0x00) ? 48 : 16;
 
-        reply[3] = 12;
-        reply[4] = 0x01; /* Current position */
+        reply[3] = (uint8_t)(total_len - 4);
+        reply[4] = (fmt == 0x00) ? 0x00 : 0x01;
         reply[5] = is_audio ? 0x10 : 0x14; /* ADR=1, CTRL=audio(0)/data(4) */
         reply[6] = trk_num;
         reply[7] = 0x01; /* Index 1 */
@@ -376,8 +432,16 @@ int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf)
             stl_be_p(reply + 8, cur_lba);
             stl_be_p(reply + 12, rel_lba);
         }
-        memcpy(buf, reply, 16);
-        return 16;
+        memcpy(buf, reply, total_len);
+        return total_len;
+    } else if (fmt == 0x02 || fmt == 0x03) {
+        /* Media Catalog Number (UPC, fmt=0x02) or Track ISRC (fmt=0x03): 24 bytes, MCVAL/TCVAL=0 */
+        reply[3] = 20;
+        reply[4] = fmt;
+        reply[6] = (fmt == 0x03) ? buf[6] : 0;
+        reply[8] = 0x00; /* MCVAL/TCVAL = 0 (not valid) */
+        memcpy(buf, reply, 24);
+        return 24;
     }
 
     return -1;
@@ -393,7 +457,9 @@ void mister_cdda_play_audio(IDEState *s, uint8_t *buf)
             ide_atapi_cmd_ok(s);
             return;
         }
-        mister_cdda_start_range(s, start, start + len);
+        if (!mister_cdda_start_range(s, start, start + len)) {
+            return;
+        }
         break;
     }
     case 0xa5: { /* PLAY AUDIO (12) - LBA */
@@ -403,11 +469,19 @@ void mister_cdda_play_audio(IDEState *s, uint8_t *buf)
             ide_atapi_cmd_ok(s);
             return;
         }
-        mister_cdda_start_range(s, start, start + len);
+        if (!mister_cdda_start_range(s, start, start + len)) {
+            return;
+        }
         break;
     }
     case 0x47: { /* PLAY AUDIO MSF */
-        uint32_t start = cdda_msf_to_lba(buf[3], buf[4], buf[5]);
+        uint32_t start;
+        if (buf[3] == 0xff && buf[4] == 0xff && buf[5] == 0xff) {
+            /* SFF-8020i §10.7.10: 0xFF:0xFF:0xFF starts from current head position */
+            start = cdda_current_lba();
+        } else {
+            start = cdda_msf_to_lba(buf[3], buf[4], buf[5]);
+        }
         uint32_t end = cdda_msf_to_lba(buf[6], buf[7], buf[8]);
         if (start == end) {
             ide_atapi_cmd_ok(s);
@@ -417,7 +491,9 @@ void mister_cdda_play_audio(IDEState *s, uint8_t *buf)
             ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);
             return;
         }
-        mister_cdda_start_range(s, start, end);
+        if (!mister_cdda_start_range(s, start, end)) {
+            return;
+        }
         break;
     }
     case 0x48: { /* PLAY AUDIO TRACK/INDEX */
@@ -431,7 +507,9 @@ void mister_cdda_play_audio(IDEState *s, uint8_t *buf)
             ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);
             return;
         }
-        mister_cdda_start_range(s, start, end);
+        if (!mister_cdda_start_range(s, start, end)) {
+            return;
+        }
         break;
     }
     case 0x4b: { /* PAUSE / RESUME */
@@ -522,8 +600,8 @@ void mister_cdda_mode_select_done(IDEState *s)
                     cdda.port_sel[i] = p[off + 8 + i * 2] & 0x0f;
                     cdda.port_vol[i] = p[off + 9 + i * 2];
                 }
-                /* Force re-mix on next audio callback */
-                cdda.cached_lba = UINT32_MAX;
+                /* Re-mix in place on next audio callback without resetting sec_pos */
+                cdda.remix_dirty = true;
             }
             off += 2 + page_len;
         }
@@ -540,6 +618,10 @@ void mister_cdda_mode_select(IDEState *s, uint8_t *buf)
         return;
     }
     if (param_len > s->io_buffer_total_len) {
+        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);
+        return;
+    }
+    if (s->lcyl == 0 && s->hcyl == 0 && !(s->feature & 1)) {
         ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);
         return;
     }

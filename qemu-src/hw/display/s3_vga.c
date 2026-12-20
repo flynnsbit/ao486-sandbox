@@ -65,14 +65,22 @@ typedef struct S3AccelState {
     /* Active CPU<->screen PIX_TRANS state */
     bool     pt_active;
     bool     pt_is_read;
+    uint8_t  pt_mode;      /* 0=RECT, 1=LINE, 2=BITBLT, 3=PATBLT */
     uint16_t pt_cmd;
     int32_t  pt_x, pt_y;
     int32_t  pt_x0;
+    int32_t  pt_sx, pt_sy;
+    int32_t  pt_sx0;
     int32_t  pt_xrem, pt_yrem;
     int32_t  pt_xstep, pt_ystep;
+    bool     pt_line_radial;
+    int32_t  pt_line_dx, pt_line_dy;
+    bool     pt_line_ymaj;
+    int32_t  pt_line_err, pt_line_axial, pt_line_diag;
     bool     pt_mono;
     bool     pt_half;
     uint16_t pt_lo16;
+    uint8_t  subsys_stat;
 } S3AccelState;
 
 struct S3VGAState {
@@ -108,9 +116,13 @@ struct S3VGAState {
     bool     hgc_last_en;
     bool     hgc_dirty;
 
-    /* Vision864 SDAC command register (4 reads of 0x3C6) */
+    /* DAC PEL mask (0x3C6) + Vision864 SDAC command & PLL regs (CR55[1:0]=1 or 4 reads of 0x3C6) */
+    uint8_t  dac_mask;
     uint8_t  dac_3c6_cnt;
     uint8_t  dac_cmd;
+    uint8_t  sdac_ridx;
+    uint8_t  sdac_widx;
+    uint8_t  sdac_regs[32];
 
     /* Accelerator */
     S3AccelState acc;
@@ -155,32 +167,50 @@ static inline bool s3_new_mmio_en(const S3VGAState *s)
     return (s->cr_ext[0x53 - 0x30] & 0x08) != 0;
 }
 
-/* Color depth: 0=8bpp, 1=15bpp, 2=16bpp, 3=32bpp */
+/* Color depth: 0=8bpp, 1=15bpp, 2=16bpp, 3=32bpp, 4=24bpp */
 static inline int s3_color_depth_code(const S3VGAState *s)
 {
     uint8_t cr67 = s->cr_ext[0x67 - 0x30];
     uint8_t cr50 = s->cr_ext[0x50 - 0x30];
     uint8_t mode = (cr67 >> 4) & 0x0F;
+    uint8_t cr50_bpp = (cr50 >> 4) & 3;
 
-    if (mode == 0x03) {
-        return 1; /* 15bpp */
+    if (mode == 0x02 || mode == 0x03) {
+        return 1; /* 15bpp (5:5:5) */
     }
-    if (mode == 0x05 || ((cr50 >> 4) & 3) == 1) {
-        return 2; /* 16bpp */
+    if (mode == 0x04 || mode == 0x05) {
+        return 2; /* 16bpp (5:6:5) */
     }
-    if (mode == 0x07 || mode == 0x0D || ((cr50 >> 4) & 3) == 2 || ((cr50 >> 4) & 3) == 3) {
+    if (mode == 0x0D) {
         return 3; /* 32bpp */
     }
-    /* Vision864 SDAC command register fallback */
+    if (mode == 0x07) {
+        /* Vision864 S3VSND.DRV uses CR67=0x70 with CR50[5:4]=2/3 for 32bpp,
+         * while VBE 24bpp packed modes use CR67=0x70 with CR50[5:4]=0. */
+        return (cr50_bpp >= 2) ? 3 : 4;
+    }
+    /* Vision864 SDAC command register (checked BEFORE CR50 so 15bpp 0x30 works) */
     if (!s->is_trio64) {
         uint8_t dm = (s->dac_cmd >> 4) & 0x0F;
-        if (dm == 0x03) {
+        if (dm == 0x02 || dm == 0x03) {
             return 1;
         }
-        if (dm == 0x05) {
+        if (dm == 0x04 || dm == 0x05) {
             return 2;
         }
-        if (dm == 0x07 || dm == 0x0D) {
+        if (dm == 0x0D) {
+            return 3;
+        }
+        if (dm == 0x07) {
+            return (cr50_bpp >= 2) ? 3 : 4;
+        }
+    }
+    /* CR50[5:4] GE pixel depth fallback when Enhanced Mode is active */
+    if (s->acc.advfunc_cntl & 0x01) {
+        if (cr50_bpp == 1) {
+            return 2;
+        }
+        if (cr50_bpp >= 2) {
             return 3;
         }
     }
@@ -201,10 +231,17 @@ static inline bool s3_svga_active(const S3VGAState *s)
     uint8_t cr5e = s->cr_ext[0x5E - 0x30];
     int depth = s3_color_depth_code(s);
 
-    /* Match z486_MiSTer/src/soc/vga.v s3_svga_active:
-     * Require Enhanced Mode Mapping (CR31[3]), LFB (CR58[4]), MMIO (CR53[4]),
-     * AdvFunc (4AE8[0]), or hi-color/true-color depth, AND SVGA geometry
-     * (so standard VGA Mode 13h 320x200 and Mode 12h 4bpp stay standard VGA). */
+    /* Never hijack 4bpp planar VGA (e.g. Mode 12h 640x480x4) as linear 8bpp SVGA:
+     * require S3 Enhanced Mode (CR31[3]), 256-color packed shift (GR05[6:5]==2),
+     * Chain-4 (SR04[3]), or hi/true color. */
+    bool packed_or_hicolor = ((cr31 & 0x08) != 0) ||
+                             ((v->gr[VGA_GFX_MODE] & 0x60) == 0x40) ||
+                             ((v->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M) != 0) ||
+                             (depth != 0);
+    if (!packed_or_hicolor) {
+        return false;
+    }
+
     bool enh = (cr31 & 0x08) != 0 ||
                (cr58 & 0x10) != 0 ||
                (cr53 & 0x10) != 0 ||
@@ -227,11 +264,18 @@ static inline int s3_bpp_bytes(const S3VGAState *s)
     case 1:
     case 2:
         return 2;
+    case 4:
+        return 3;
     case 3:
         return 4;
     default:
         return 1;
     }
+}
+
+static inline int s3_sext12(uint16_t v)
+{
+    return (v & 0x0800) ? (int)(v | ~0x0FFFU) : (int)(v & 0x0FFF);
 }
 
 static inline int s3_accel_pitch_px(const S3VGAState *s)
@@ -268,6 +312,10 @@ static inline uint32_t s3_vram_read_px(S3VGAState *s, int x, int y, int bpp)
         return p[off];
     } else if (bpp == 2) {
         return (uint32_t)p[off] | ((uint32_t)p[(off + 1) & mask] << 8);
+    } else if (bpp == 3) {
+        return (uint32_t)p[off] |
+               ((uint32_t)p[(off + 1) & mask] << 8) |
+               ((uint32_t)p[(off + 2) & mask] << 16);
     } else {
         return (uint32_t)p[off] |
                ((uint32_t)p[(off + 1) & mask] << 8) |
@@ -291,6 +339,10 @@ static inline void s3_vram_write_px(S3VGAState *s, int x, int y, int bpp, uint32
     } else if (bpp == 2) {
         p[off] = (uint8_t)val;
         p[(off + 1) & mask] = (uint8_t)(val >> 8);
+    } else if (bpp == 3) {
+        p[off] = (uint8_t)val;
+        p[(off + 1) & mask] = (uint8_t)(val >> 8);
+        p[(off + 2) & mask] = (uint8_t)(val >> 16);
     } else {
         p[off] = (uint8_t)val;
         p[(off + 1) & mask] = (uint8_t)(val >> 8);
@@ -329,6 +381,7 @@ static inline uint32_t s3_depth_mask(const S3VGAState *s)
     case 0: return 0x000000FFU;
     case 1: return 0x00007FFFU;
     case 2: return 0x0000FFFFU;
+    case 4: return 0x00FFFFFFU;
     default: return 0xFFFFFFFFU;
     }
 }
@@ -402,14 +455,65 @@ static void s3_pt_emit_pixel(S3VGAState *s, uint32_t px, bool fore)
         use_fore = fore;
     }
 
-    if ((a->pt_cmd & 0x0010) && (a->pt_cmd & 0x0001)) {
-        s3_plot_pixel(s, a->pt_x, a->pt_y, px, use_fore, false, 0);
+    bool do_draw = ((a->pt_cmd & 0x0010) != 0) && ((a->pt_cmd & 0x0001) != 0);
+
+    if (a->pt_mode == 1) {
+        /* CMD_LINE with wait_cpu=1 (styled / dashed / CPU-colored line) */
+        if (do_draw) {
+            s3_plot_pixel(s, a->pt_x, a->pt_y, px, use_fore, false, 0);
+        }
+        if (a->pt_line_radial) {
+            a->pt_x += a->pt_line_dx;
+            a->pt_y += a->pt_line_dy;
+        } else {
+            if (a->pt_line_err >= 0) {
+                a->pt_line_err += a->pt_line_diag;
+                a->pt_x += a->pt_xstep;
+                a->pt_y += a->pt_ystep;
+            } else {
+                a->pt_line_err += a->pt_line_axial;
+                if (a->pt_line_ymaj) {
+                    a->pt_y += a->pt_ystep;
+                } else {
+                    a->pt_x += a->pt_xstep;
+                }
+            }
+        }
+        if (a->pt_xrem == 0) {
+            a->pt_active = false;
+            a->curx = a->pt_x & 0x0FFF;
+            a->cury = a->pt_y & 0x0FFF;
+            if (!a->pt_line_radial) {
+                a->err_term = a->pt_line_err & 0x3FFF;
+            }
+        } else {
+            a->pt_xrem--;
+        }
+        return;
+    }
+
+    if (do_draw) {
+        if (a->pt_mode == 2 || a->pt_mode == 3) {
+            /* CPU-masked CMD_BITBLT (2) or CMD_PATBLT (3) */
+            int bpp = s3_bpp_bytes(s);
+            uint32_t dmask = s3_depth_mask(s);
+            int sx = (a->pt_mode == 2) ? a->pt_sx : (a->pt_sx0 + (a->pt_x & 7));
+            int sy = (a->pt_mode == 2) ? a->pt_sy : (a->pt_sy + (a->pt_y & 7));
+            uint32_t spx = s3_vram_read_px(s, sx & 0x7FF, sy & 0x7FF, bpp) & dmask;
+            s3_plot_pixel(s, a->pt_x, a->pt_y, spx, use_fore, true, spx);
+        } else {
+            s3_plot_pixel(s, a->pt_x, a->pt_y, px, use_fore, false, 0);
+        }
     }
 
     if (a->pt_xrem == 0) {
         a->pt_x = a->pt_x0;
         a->pt_xrem = a->map_cnt;
         a->pt_y += a->pt_ystep;
+        if (a->pt_mode == 2) {
+            a->pt_sx = a->pt_sx0;
+            a->pt_sy += a->pt_ystep;
+        }
         if (a->pt_yrem == 0) {
             a->pt_active = false;
             a->curx = a->pt_x0 & 0x0FFF;
@@ -419,6 +523,9 @@ static void s3_pt_emit_pixel(S3VGAState *s, uint32_t px, bool fore)
         }
     } else {
         a->pt_x += a->pt_xstep;
+        if (a->pt_mode == 2) {
+            a->pt_sx += a->pt_xstep;
+        }
         a->pt_xrem--;
     }
 }
@@ -443,8 +550,9 @@ static void s3_pix_trans_unit(S3VGAState *s, uint32_t uval, int unit)
             for (int bit = 7; bit >= 0 && a->pt_active; bit--) {
                 int on = (b >> bit) & 1;
                 s3_pt_emit_pixel(s, on ? a->forecolor : a->backcolor, on != 0);
-                /* End of scanline discards remaining padding bits in current transfer unit */
-                if (a->pt_y != start_y) {
+                /* End of scanline discards remaining padding bits in current transfer unit
+                 * (not for pt_mode==1 line mode, which advances y per Bresenham step). */
+                if (a->pt_mode != 1 && a->pt_y != start_y) {
                     return;
                 }
             }
@@ -454,7 +562,7 @@ static void s3_pix_trans_unit(S3VGAState *s, uint32_t uval, int unit)
         if (bpp == 1) {
             for (int i = 0; i < unit && a->pt_active; i++) {
                 s3_pt_emit_pixel(s, (uval >> (i * 8)) & 0xFF, true);
-                if (a->pt_y != start_y) {
+                if (a->pt_mode != 1 && a->pt_y != start_y) {
                     return;
                 }
             }
@@ -462,7 +570,7 @@ static void s3_pix_trans_unit(S3VGAState *s, uint32_t uval, int unit)
             int count = (unit >= 4) ? 2 : 1;
             for (int i = 0; i < count && a->pt_active; i++) {
                 s3_pt_emit_pixel(s, (uval >> (i * 16)) & 0xFFFF, true);
-                if (a->pt_y != start_y) {
+                if (a->pt_mode != 1 && a->pt_y != start_y) {
                     return;
                 }
             }
@@ -491,7 +599,8 @@ static uint32_t s3_pt_read_next_px(S3VGAState *s, int bpp, bool *row_ended)
         return 0;
     }
     uint32_t dmask = s3_depth_mask(s);
-    uint32_t px = s3_vram_read_px(s, a->pt_x & 0x7FF, a->pt_y & 0x7FF, bpp) & dmask;
+    uint32_t px = s3_vram_read_px(s, a->pt_x & 0x7FF, a->pt_y & 0x7FF, bpp) &
+                  a->readmask & dmask;
     if (a->pt_xrem == 0) {
         *row_ended = true;
         a->pt_x = a->pt_x0;
@@ -515,6 +624,11 @@ static uint32_t s3_pt_read_next_px(S3VGAState *s, int bpp, bool *row_ended)
 static uint32_t s3_pix_trans_read(S3VGAState *s, int bytes)
 {
     S3AccelState *a = &s->acc;
+    /* Drain buffered high-16 bits of last 32bpp pixel even if pt_active already cleared */
+    if (bytes == 2 && a->pt_half) {
+        a->pt_half = false;
+        return a->pt_lo16;
+    }
     if (!a->pt_active || !a->pt_is_read) {
         return 0;
     }
@@ -532,17 +646,12 @@ static uint32_t s3_pix_trans_read(S3VGAState *s, int bytes)
         }
     } else {
         if (bytes == 2) {
-            if (!a->pt_half) {
-                uint32_t px = s3_pt_read_next_px(s, 4, &row_ended);
-                a->pt_lo16 = (uint16_t)(px >> 16);
-                a->pt_half = true;
-                out = px & 0xFFFF;
-            } else {
-                a->pt_half = false;
-                out = a->pt_lo16;
-            }
+            uint32_t px = s3_pt_read_next_px(s, bpp, &row_ended);
+            a->pt_lo16 = (uint16_t)(px >> 16);
+            a->pt_half = true;
+            out = px & 0xFFFF;
         } else {
-            out = s3_pt_read_next_px(s, 4, &row_ended);
+            out = s3_pt_read_next_px(s, bpp, &row_ended);
         }
     }
     return out;
@@ -640,7 +749,7 @@ static void s3_exec_ssv(S3VGAState *s, uint8_t ssv)
     int oct = (ssv >> 5) & 7;
     static const int dx_tbl[8] = {  1,  1,  0, -1, -1, -1,  0,  1 };
     static const int dy_tbl[8] = {  0, -1, -1, -1,  0,  1,  1,  1 };
-    int x = a->curx, y = a->cury;
+    int x = s3_sext12(a->curx), y = s3_sext12(a->cury);
     for (int i = 0; i < len; i++) {
         if (draw) {
             s3_plot_pixel(s, x, y, a->forecolor, true, false, 0);
@@ -657,6 +766,9 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
     S3AccelState *a = &s->acc;
     a->cur_cmd = cmd;
     a->pt_active = false;
+    a->pt_is_read = false;
+    a->pt_half = false;
+    a->pt_mode = 0;
     if (s3_color_depth_code(s) == 3 && !(a->control1 & 0x0200)) {
         a->control1 &= ~0x0010; /* Reset 32bpp low/high dual-write toggle (matches s3_accel.sv) */
     }
@@ -669,20 +781,55 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
     bool draw = ((cmd & 0x0010) != 0) && ((cmd & 0x0001) != 0);
     bool wait_cpu = (cmd & 0x0100) != 0;
     int mix_sel = (a->pix_cntl >> 6) & 3;
+    int cx0 = s3_sext12(a->curx);
+    int cy0 = s3_sext12(a->cury);
+    int dx0 = s3_sext12(a->destx);
+    int dy0 = s3_sext12(a->desty);
 
     switch (op) {
     case 1: /* CMD_LINE (0x2000) */
-        s3_exec_line(s, cmd);
+    case 5: /* CMD_LINEAF (0xA000, area-fill line) */
+        if (wait_cpu) {
+            int count = a->map_cnt + ((cmd & 0x0004) ? 0 : 1);
+            if (count > 0) {
+                static const int dx_tbl[8] = {  1,  1,  0, -1, -1, -1,  0,  1 };
+                static const int dy_tbl[8] = {  0, -1, -1, -1,  0,  1,  1,  1 };
+                int oct = (cmd >> 5) & 7;
+                a->pt_active      = true;
+                a->pt_is_read     = false;
+                a->pt_mode        = 1;
+                a->pt_cmd         = cmd;
+                a->pt_x           = cx0;
+                a->pt_y           = cy0;
+                a->pt_x0          = cx0;
+                a->pt_xrem        = count - 1;
+                a->pt_yrem        = 0;
+                a->pt_xstep       = incx;
+                a->pt_ystep       = incy;
+                a->pt_line_radial = (cmd & 0x0008) != 0;
+                a->pt_line_dx     = dx_tbl[oct];
+                a->pt_line_dy     = dy_tbl[oct];
+                a->pt_line_ymaj   = (cmd & 0x0040) != 0;
+                a->pt_line_err    = (int16_t)(a->err_term << 2) >> 2;
+                a->pt_line_axial  = (int16_t)(a->desty << 2) >> 2;
+                a->pt_line_diag   = (int16_t)(a->destx << 2) >> 2;
+                a->pt_mono        = (mix_sel == 2);
+            }
+        } else {
+            s3_exec_line(s, cmd);
+        }
         break;
 
     case 2: /* CMD_RECT (0x4000) */
+    case 4: /* CMD_RECTV2 (0x8000, Y-major rect fill) */
         if (wait_cpu) {
             a->pt_active  = true;
             a->pt_is_read = (cmd & 0x0001) == 0;
+            a->pt_mode    = 0;
             a->pt_cmd     = cmd;
-            a->pt_x0      = a->curx;
-            a->pt_x       = a->curx;
-            a->pt_y       = a->cury;
+            a->pt_x0      = cx0;
+            a->pt_x       = cx0;
+            a->pt_y       = cy0;
             a->pt_xrem    = a->map_cnt;
             a->pt_yrem    = a->mip_cnt;
             a->pt_xstep   = incx;
@@ -690,31 +837,30 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
             a->pt_mono    = (mix_sel == 2);
             a->pt_half    = false;
         } else {
-            int rw = (a->map_cnt != 0 && (cmd & 0x0004)) ? a->map_cnt : w;
-            int y = a->cury;
-            int last_x = a->curx;
+            /* Real 8514/A & S3: CMD[2] only applies to CMD_LINE, never CMD_RECT;
+             * CUR_X remains at starting X, CUR_Y advances by h * incy. */
+            int y = cy0;
             for (int r = 0; r < h; r++) {
-                int x = a->curx;
-                for (int c = 0; c < rw; c++) {
+                int x = cx0;
+                for (int c = 0; c < w; c++) {
                     if (draw) {
                         s3_plot_pixel(s, x, y, a->forecolor, true, false, 0);
                     }
                     x += incx;
                 }
-                last_x = x;
                 y += incy;
             }
-            a->curx = last_x & 0x0FFF;
+            a->curx = cx0 & 0x0FFF;
             a->cury = y & 0x0FFF;
         }
         break;
 
     case 3: /* CMD_POLY (0x6000) — S3 Polygon / Trapezoid Solid Scanline Fill */
     {
-        int x1 = a->curx & 0x0FFF;
-        int y1 = a->cury & 0x0FFF;
-        int x2 = a->destx & 0x0FFF;
-        int y2 = a->desty & 0x0FFF;
+        int x1 = cx0;
+        int y1 = cy0;
+        int x2 = dx0;
+        int y2 = dy0;
         if (y1 <= y2) {
             int dy = y2 - y1;
             int xl = x1;
@@ -736,63 +882,97 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
     }
 
     case 6: /* CMD_BITBLT (0xC000) */
-    {
-        int bpp = s3_bpp_bytes(s);
-        uint32_t dmask = s3_depth_mask(s);
-        int sy = a->cury;
-        int dy = a->desty;
-        for (int r = 0; r < h; r++) {
-            int sx = a->curx;
-            int dx = a->destx;
-            for (int c = 0; c < w; c++) {
-                if (draw) {
-                    uint32_t spx = s3_vram_read_px(s, sx & 0x7FF, sy & 0x7FF, bpp) & dmask;
-                    if (mix_sel == 3) {
-                        /* Screen-to-screen mono/color-expand blit (uses RD_MASK plane select) */
-                        bool fore = ((spx & (a->readmask & dmask)) != 0);
-                        s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
-                    } else {
-                        s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+        if (wait_cpu) {
+            a->pt_active  = true;
+            a->pt_is_read = false;
+            a->pt_mode    = 2;
+            a->pt_cmd     = cmd;
+            a->pt_x0      = dx0;
+            a->pt_x       = dx0;
+            a->pt_y       = dy0;
+            a->pt_sx0     = cx0;
+            a->pt_sx      = cx0;
+            a->pt_sy      = cy0;
+            a->pt_xrem    = a->map_cnt;
+            a->pt_yrem    = a->mip_cnt;
+            a->pt_xstep   = incx;
+            a->pt_ystep   = incy;
+            a->pt_mono    = (mix_sel == 2);
+            a->pt_half    = false;
+        } else {
+            int bpp = s3_bpp_bytes(s);
+            uint32_t dmask = s3_depth_mask(s);
+            int sy = cy0;
+            int dy = dy0;
+            for (int r = 0; r < h; r++) {
+                int sx = cx0;
+                int dx = dx0;
+                for (int c = 0; c < w; c++) {
+                    if (draw) {
+                        uint32_t spx = s3_vram_read_px(s, sx & 0x7FF, sy & 0x7FF, bpp) & dmask;
+                        if (mix_sel == 3) {
+                            bool fore = ((spx & (a->readmask & dmask)) != 0);
+                            s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
+                        } else {
+                            s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+                        }
                     }
+                    sx += incx;
+                    dx += incx;
                 }
-                sx += incx;
-                dx += incx;
+                sy += incy;
+                dy += incy;
             }
-            sy += incy;
-            dy += incy;
         }
         break;
-    }
 
     case 7: /* CMD_PATBLT (0xE000) */
-    {
-        int bpp = s3_bpp_bytes(s);
-        uint32_t dmask = s3_depth_mask(s);
-        int dy = a->desty;
-        for (int r = 0; r < h; r++) {
-            int dx = a->destx;
-            int py = (a->cury + (dy & 7)) & 0x7FF;
-            for (int c = 0; c < w; c++) {
-                if (draw) {
-                    int px = (a->curx + (dx & 7)) & 0x7FF;
-                    uint32_t spx = s3_vram_read_px(s, px, py, bpp) & dmask;
-                    if (mix_sel == 3) {
-                        bool fore = ((spx & (a->readmask & dmask)) != 0);
-                        s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
-                    } else {
-                        s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+        if (wait_cpu) {
+            a->pt_active  = true;
+            a->pt_is_read = false;
+            a->pt_mode    = 3;
+            a->pt_cmd     = cmd;
+            a->pt_x0      = dx0;
+            a->pt_x       = dx0;
+            a->pt_y       = dy0;
+            a->pt_sx0     = cx0;
+            a->pt_sx      = cx0;
+            a->pt_sy      = cy0;
+            a->pt_xrem    = a->map_cnt;
+            a->pt_yrem    = a->mip_cnt;
+            a->pt_xstep   = incx;
+            a->pt_ystep   = incy;
+            a->pt_mono    = (mix_sel == 2);
+            a->pt_half    = false;
+        } else {
+            int bpp = s3_bpp_bytes(s);
+            uint32_t dmask = s3_depth_mask(s);
+            int dy = dy0;
+            for (int r = 0; r < h; r++) {
+                int dx = dx0;
+                int py = (cy0 + (dy & 7)) & 0x7FF;
+                for (int c = 0; c < w; c++) {
+                    if (draw) {
+                        int px = (cx0 + (dx & 7)) & 0x7FF;
+                        uint32_t spx = s3_vram_read_px(s, px, py, bpp) & dmask;
+                        if (mix_sel == 3) {
+                            bool fore = ((spx & (a->readmask & dmask)) != 0);
+                            s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
+                        } else {
+                            s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+                        }
                     }
+                    dx += incx;
                 }
-                dx += incx;
+                dy += incy;
             }
-            dy += incy;
         }
         break;
-    }
 
     default:
         break;
     }
+    a->subsys_stat |= 0x02; /* GE idle latch */
 }
 
 static uint32_t s3_set_dual_reg(S3VGAState *s, uint32_t cur, uint32_t val, int size)
@@ -817,6 +997,26 @@ static uint32_t s3_set_dual_reg(S3VGAState *s, uint32_t cur, uint32_t val, int s
     return (cur & ~0xFFFFU) | (val & 0xFFFF);
 }
 
+static inline uint32_t s3_write_u32_partial(uint32_t cur, uint16_t addr, uint32_t val, int size)
+{
+    if (size >= 4) {
+        return val;
+    }
+    int shift = (addr & 3) * 8;
+    uint32_t mask = (size == 2) ? 0xFFFFU : 0xFFU;
+    return (cur & ~(mask << shift)) | ((val & mask) << shift);
+}
+
+static inline uint16_t s3_write_u16_partial(uint16_t cur, uint16_t addr, uint32_t val, int size, uint16_t reg_mask)
+{
+    if (size >= 2) {
+        return (uint16_t)(val & reg_mask);
+    }
+    int shift = (addr & 1) * 8;
+    uint16_t res = (uint16_t)((cur & ~(0xFFU << shift)) | ((val & 0xFFU) << shift));
+    return res & reg_mask;
+}
+
 static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size, bool is_mmio)
 {
     S3AccelState *a = &s->acc;
@@ -830,10 +1030,25 @@ static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size, bool is_mm
     uint32_t val = 0;
 
     switch (base) {
-    case 0x42E8: val = 0x0000; break; /* SUBSYS_STAT */
-    case 0x4AE8: val = a->advfunc_cntl; break;
+    case 0x42E8:
+    case 0x8504:
+        /* SUBSYS_STAT: bit0=VBL, bit1=GE idle, bit7=8-plane */
+        if (s->vga.retrace && (s->vga.retrace(&s->vga) & 0x08)) {
+            a->subsys_stat |= 0x01;
+        }
+        val = (a->subsys_stat & 0x0F) | 0x80;
+        break;
+    case 0x4AE8:
+    case 0x850C: val = a->advfunc_cntl; break;
+    case 0x8100: val = (uint32_t)a->cury | ((uint32_t)a->curx << 16); break;
+    case 0x8108: val = (uint32_t)a->desty | ((uint32_t)a->destx << 16); break;
+    case 0x8110: val = (uint16_t)a->err_term; break;
     case 0x8118:
-    case 0x9AE8: val = 0x0400; break; /* GP_STAT: AE=1 (all empty), BSY=0 (matches z486 s3_accel.sv) */
+    case 0x9AE8:
+        /* GP_STAT: AE=1 (0x0400), DATA_AVAIL=bit8 (0x0100) during Screen-to-CPU PIX_TRANS readback */
+        val = 0x0400 | (((a->pt_active && a->pt_is_read) || a->pt_half) ? 0x0100 : 0);
+        break;
+    case 0x8148: val = (uint32_t)a->mip_cnt | ((uint32_t)a->map_cnt << 16); break;
     case 0x81EC: val = 0x00007000; break;
     case 0x82E8: val = a->cury; break;
     case 0x86E8: val = a->curx; break;
@@ -878,24 +1093,29 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
         return;
     }
 
-    /* Packed MMIO (0x8100..0x814C) */
+    /* Packed MMIO (0x8100..0x814C) + New MMIO 0x8504/0x850C */
     switch (addr & 0xFFFC) {
     case 0x42E8:
+    case 0x8504:
+        a->subsys_stat &= ~(uint8_t)(val & 0x0F);
         if (val & 0x8000) {
             a->pt_active = false;
+            a->pt_is_read = false;
+            a->pt_half = false;
         }
         return;
     case 0x4AE8:
-        a->advfunc_cntl = val & 0xFFFF;
+    case 0x850C:
+        a->advfunc_cntl = s3_write_u16_partial(a->advfunc_cntl, addr, val, size, 0xFFFF);
         return;
     case 0x8100:
         if (size == 4) {
             a->cury = val & 0x0FFF;
             a->curx = (val >> 16) & 0x0FFF;
         } else if ((addr & 2) == 0) {
-            a->cury = val & 0x0FFF;
+            a->cury = s3_write_u16_partial(a->cury, addr, val, size, 0x0FFF);
         } else {
-            a->curx = val & 0x0FFF;
+            a->curx = s3_write_u16_partial(a->curx, addr, val, size, 0x0FFF);
         }
         return;
     case 0x8108:
@@ -903,13 +1123,13 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             a->desty = val & 0x3FFF;
             a->destx = (val >> 16) & 0x3FFF;
         } else if ((addr & 2) == 0) {
-            a->desty = val & 0x3FFF;
+            a->desty = s3_write_u16_partial(a->desty, addr, val, size, 0x3FFF);
         } else {
-            a->destx = val & 0x3FFF;
+            a->destx = s3_write_u16_partial(a->destx, addr, val, size, 0x3FFF);
         }
         return;
     case 0x8110:
-        a->err_term = val & 0x3FFF;
+        a->err_term = s3_write_u16_partial((uint16_t)a->err_term, addr, val, size, 0x3FFF);
         return;
     case 0x8118:
         if (size == 1 && (addr & 1) == 0) {
@@ -920,19 +1140,32 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             s3_exec_cmd(s, val & 0xFFFF);
         }
         return;
-    case 0x8120: a->backcolor = val; return;
-    case 0x8124: a->forecolor = val; return;
-    case 0x8128: a->writemask = val; return;
-    case 0x812C: a->readmask  = val; return;
-    case 0x8130: a->color_compare = val; return;
+    case 0x811C: /* Packed MMIO SHORT_STROKE */
+        if (size >= 2) {
+            if (a->cur_cmd & 0x1000) {
+                s3_exec_ssv(s, val & 0xFF);
+                s3_exec_ssv(s, (val >> 8) & 0xFF);
+            } else {
+                s3_exec_ssv(s, (val >> 8) & 0xFF);
+                s3_exec_ssv(s, val & 0xFF);
+            }
+        } else {
+            s3_exec_ssv(s, val & 0xFF);
+        }
+        return;
+    case 0x8120: a->backcolor     = s3_write_u32_partial(a->backcolor, addr, val, size); return;
+    case 0x8124: a->forecolor     = s3_write_u32_partial(a->forecolor, addr, val, size); return;
+    case 0x8128: a->writemask     = s3_write_u32_partial(a->writemask, addr, val, size); return;
+    case 0x812C: a->readmask      = s3_write_u32_partial(a->readmask, addr, val, size); return;
+    case 0x8130: a->color_compare = s3_write_u32_partial(a->color_compare, addr, val, size); return;
     case 0x8134:
         if (size == 4) {
             a->backmix = val & 0xFFFF;
             a->foremix = (val >> 16) & 0xFFFF;
         } else if ((addr & 2) == 0) {
-            a->backmix = val & 0xFFFF;
+            a->backmix = s3_write_u16_partial(a->backmix, addr, val, size, 0xFFFF);
         } else {
-            a->foremix = val & 0xFFFF;
+            a->foremix = s3_write_u16_partial(a->foremix, addr, val, size, 0xFFFF);
         }
         return;
     case 0x8138:
@@ -940,9 +1173,9 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             a->clip_y1 = val & 0x0FFF;
             a->clip_x1 = (val >> 16) & 0x0FFF;
         } else if ((addr & 2) == 0) {
-            a->clip_y1 = val & 0x0FFF;
+            a->clip_y1 = s3_write_u16_partial(a->clip_y1, addr, val, size, 0x0FFF);
         } else {
-            a->clip_x1 = val & 0x0FFF;
+            a->clip_x1 = s3_write_u16_partial(a->clip_x1, addr, val, size, 0x0FFF);
         }
         return;
     case 0x813C:
@@ -950,9 +1183,9 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             a->clip_y2 = val & 0x0FFF;
             a->clip_x2 = (val >> 16) & 0x0FFF;
         } else if ((addr & 2) == 0) {
-            a->clip_y2 = val & 0x0FFF;
+            a->clip_y2 = s3_write_u16_partial(a->clip_y2, addr, val, size, 0x0FFF);
         } else {
-            a->clip_x2 = val & 0x0FFF;
+            a->clip_x2 = s3_write_u16_partial(a->clip_x2, addr, val, size, 0x0FFF);
         }
         return;
     case 0x8140:
@@ -960,9 +1193,9 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             a->pix_cntl = val & 0x0FFF;
             a->control2 = (val >> 16) & 0x0FFF;
         } else if ((addr & 2) == 0) {
-            a->pix_cntl = val & 0x0FFF;
+            a->pix_cntl = s3_write_u16_partial(a->pix_cntl, addr, val, size, 0x0FFF);
         } else {
-            a->control2 = val & 0x0FFF;
+            a->control2 = s3_write_u16_partial(a->control2, addr, val, size, 0x0FFF);
         }
         return;
     case 0x8144:
@@ -970,7 +1203,7 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             a->control1 = val & 0x0FFF;
             a->read_sel = (val >> 16) & 0x0F;
         } else if ((addr & 2) == 0) {
-            a->control1 = val & 0x0FFF;
+            a->control1 = s3_write_u16_partial(a->control1, addr, val, size, 0x0FFF);
         } else {
             a->read_sel = val & 0x0F;
         }
@@ -980,9 +1213,9 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
             a->mip_cnt = val & 0x0FFF;
             a->map_cnt = (val >> 16) & 0x0FFF;
         } else if ((addr & 2) == 0) {
-            a->mip_cnt = val & 0x0FFF;
+            a->mip_cnt = s3_write_u16_partial(a->mip_cnt, addr, val, size, 0x0FFF);
         } else {
-            a->map_cnt = val & 0x0FFF;
+            a->map_cnt = s3_write_u16_partial(a->map_cnt, addr, val, size, 0x0FFF);
         }
         return;
     default:
@@ -991,12 +1224,12 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
 
     /* Classic 8514/A ports & MMIO mirrors (0x82E8..0xBEE8) */
     switch (addr & 0xFFFC) {
-    case 0x82E8: a->cury     = val & 0x0FFF; break;
-    case 0x86E8: a->curx     = val & 0x0FFF; break;
-    case 0x8AE8: a->desty    = val & 0x3FFF; break;
-    case 0x8EE8: a->destx    = val & 0x3FFF; break;
-    case 0x92E8: a->err_term = val & 0x3FFF; break;
-    case 0x96E8: a->map_cnt  = val & 0x0FFF; break;
+    case 0x82E8: a->cury     = s3_write_u16_partial(a->cury, addr, val, size, 0x0FFF); break;
+    case 0x86E8: a->curx     = s3_write_u16_partial(a->curx, addr, val, size, 0x0FFF); break;
+    case 0x8AE8: a->desty    = s3_write_u16_partial(a->desty, addr, val, size, 0x3FFF); break;
+    case 0x8EE8: a->destx    = s3_write_u16_partial(a->destx, addr, val, size, 0x3FFF); break;
+    case 0x92E8: a->err_term = s3_write_u16_partial((uint16_t)a->err_term, addr, val, size, 0x3FFF); break;
+    case 0x96E8: a->map_cnt  = s3_write_u16_partial(a->map_cnt, addr, val, size, 0x0FFF); break;
     case 0x9AE8:
         if (size == 1 && (addr & 1) == 0) {
             a->cur_cmd = (a->cur_cmd & 0xFF00) | (val & 0xFF);
@@ -1024,8 +1257,8 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size,
     case 0xAAE8: a->writemask     = s3_set_dual_reg(s, a->writemask, val, size); break;
     case 0xAEE8: a->readmask      = s3_set_dual_reg(s, a->readmask, val, size); break;
     case 0xB2E8: a->color_compare = s3_set_dual_reg(s, a->color_compare, val, size); break;
-    case 0xB6E8: a->backmix       = val & 0xFFFF; break;
-    case 0xBAE8: a->foremix       = val & 0xFFFF; break;
+    case 0xB6E8: a->backmix       = s3_write_u16_partial(a->backmix, addr, val, size, 0xFFFF); break;
+    case 0xBAE8: a->foremix       = s3_write_u16_partial(a->foremix, addr, val, size, 0xFFFF); break;
     case 0xBEE8:
         switch ((val >> 12) & 0x0F) {
         case 0x0: a->mip_cnt  = val & 0x0FFF; break;
@@ -1104,11 +1337,11 @@ static void s3_update_lfb_mapping(S3VGAState *s)
  * S3 Extended VGA I/O (0x3B0..0x3DF)
  * ============================================================================ */
 
-static uint32_t s3_crtc_read(S3VGAState *s, uint8_t idx)
+static uint32_t s3_crtc_read(S3VGAState *s, uint32_t port, uint8_t idx)
 {
     VGACommonState *v = &s->vga;
     if (idx < 0x19) {
-        return vga_ioport_read(v, 0x3D5);
+        return vga_ioport_read(v, port);
     }
     switch (idx) {
     case 0x24:
@@ -1118,6 +1351,8 @@ static uint32_t s3_crtc_read(S3VGAState *s, uint8_t idx)
     case 0x2E: return s->is_trio64 ? 0x11 : 0xC0;
     case 0x2F: return 0x00;
     case 0x30: return s->is_trio64 ? 0xE1 : 0xC0;
+    case 0x31:
+        return (s->cr_ext[0x31 - 0x30] & 0xCF) | ((s->start_hi & 0x03) << 4);
     case 0x35: return (s->cr_ext[0x35 - 0x30] & 0xF0) | (s->s3_bank & 0x0F);
     case 0x38: return s->cr_lock1;
     case 0x39: return s->cr_lock2;
@@ -1129,8 +1364,16 @@ static uint32_t s3_crtc_read(S3VGAState *s, uint8_t idx)
     case 0x47: return s->hgc_orgx & 0xFF;
     case 0x48: return (s->hgc_orgy >> 8) & 0x07;
     case 0x49: return s->hgc_orgy & 0xFF;
-    case 0x4A: return (s->hgc_fore >> (s->hgc_fpos * 8)) & 0xFF;
-    case 0x4B: return (s->hgc_back >> (s->hgc_bpos * 8)) & 0xFF;
+    case 0x4A: {
+        uint8_t out = (s->hgc_fore >> (s->hgc_fpos * 8)) & 0xFF;
+        s->hgc_fpos = (s->hgc_fpos >= 2) ? 0 : (s->hgc_fpos + 1);
+        return out;
+    }
+    case 0x4B: {
+        uint8_t out = (s->hgc_back >> (s->hgc_bpos * 8)) & 0xFF;
+        s->hgc_bpos = (s->hgc_bpos >= 2) ? 0 : (s->hgc_bpos + 1);
+        return out;
+    }
     case 0x4C: return (s->hgc_startaddr >> 8) & 0x0F;
     case 0x4D: return s->hgc_startaddr & 0xFF;
     case 0x4E: return s->hgc_posx & 0x3F;
@@ -1163,11 +1406,11 @@ static void s3_update_retrace_freq(S3VGAState *s)
     }
 }
 
-static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
+static void s3_crtc_write(S3VGAState *s, uint32_t port, uint8_t idx, uint8_t val)
 {
     VGACommonState *v = &s->vga;
     if (idx < 0x19) {
-        vga_ioport_write(v, 0x3D5, val);
+        vga_ioport_write(v, port, val);
         return;
     }
     if (idx == 0x38) {
@@ -1279,6 +1522,18 @@ static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
     }
 }
 
+static inline bool s3_crtc_port_valid(const VGACommonState *v, uint32_t port)
+{
+    bool is_color = (v->msr & VGA_MIS_COLOR) != 0;
+    if (port == 0x3B4 || port == 0x3B5) {
+        return !is_color;
+    }
+    if (port == 0x3D4 || port == 0x3D5) {
+        return is_color;
+    }
+    return true;
+}
+
 static uint64_t s3_vga_ioport_read(void *opaque, hwaddr addr, unsigned size)
 {
     S3VGAState *s = opaque;
@@ -1291,12 +1546,31 @@ static uint64_t s3_vga_ioport_read(void *opaque, hwaddr addr, unsigned size)
         return lo | (hi << 8);
     }
 
+    if (!s3_crtc_port_valid(v, port)) {
+        return 0xFF;
+    }
+
+    /* Vision864 SDAC RS2/RS3 mode (CR55[1:0] == 1): 0x3C6=cmd, 0x3C7/3C8/3C9=PLL */
+    if (!s->is_trio64 && (s->cr_ext[0x55 - 0x30] & 0x03) == 1) {
+        if (port == 0x3C6) {
+            return s->dac_cmd;
+        } else if (port == 0x3C7) {
+            return s->sdac_ridx;
+        } else if (port == 0x3C8) {
+            return s->sdac_widx;
+        } else if (port == 0x3C9) {
+            uint8_t out = s->sdac_regs[s->sdac_ridx & 0x1F];
+            s->sdac_ridx = (s->sdac_ridx + 1) & 0x1F;
+            return out;
+        }
+    }
+
     if (port == 0x3C6) {
         if (!s->is_trio64 && s->dac_3c6_cnt >= 4) {
             return s->dac_cmd;
         }
         s->dac_3c6_cnt++;
-        return vga_ioport_read(v, port);
+        return s->dac_mask;
     } else if (port == 0x3C7 || port == 0x3C8 || port == 0x3C9) {
         s->dac_3c6_cnt = 0;
         return vga_ioport_read(v, port);
@@ -1308,13 +1582,13 @@ static uint64_t s3_vga_ioport_read(void *opaque, hwaddr addr, unsigned size)
             return s->sr_lock;
         }
         if (idx >= 0x09) {
-            return (s->sr_lock == 0x06) ? s->sr_ext[idx] : 0;
+            return ((s->sr_lock & 0x0F) == 0x06) ? s->sr_ext[idx] : 0;
         }
         return vga_ioport_read(v, port);
     }
 
     if (port == 0x3D5 || port == 0x3B5) {
-        return s3_crtc_read(s, v->cr_index & 0x7F);
+        return s3_crtc_read(s, port, v->cr_index & 0x7F);
     }
 
     return vga_ioport_read(v, port);
@@ -1332,14 +1606,38 @@ static void s3_vga_ioport_write(void *opaque, hwaddr addr, uint64_t val, unsigne
         return;
     }
 
+    if (!s3_crtc_port_valid(v, port)) {
+        return;
+    }
+
+    /* Vision864 SDAC RS2/RS3 mode (CR55[1:0] == 1): 0x3C6=cmd, 0x3C7/3C8/3C9=PLL */
+    if (!s->is_trio64 && (s->cr_ext[0x55 - 0x30] & 0x03) == 1) {
+        if (port == 0x3C6) {
+            s->dac_cmd = (uint8_t)val;
+            s3_update_retrace_freq(s);
+            return;
+        } else if (port == 0x3C7) {
+            s->sdac_ridx = (uint8_t)(val & 0x1F);
+            return;
+        } else if (port == 0x3C8) {
+            s->sdac_widx = (uint8_t)(val & 0x1F);
+            return;
+        } else if (port == 0x3C9) {
+            s->sdac_regs[s->sdac_widx & 0x1F] = (uint8_t)val;
+            s->sdac_widx = (s->sdac_widx + 1) & 0x1F;
+            return;
+        }
+    }
+
     if (port == 0x3C6) {
         if (!s->is_trio64 && s->dac_3c6_cnt >= 4) {
             s->dac_cmd = (uint8_t)val;
             s->dac_3c6_cnt = 0;
+            s3_update_retrace_freq(s);
             return;
         }
         s->dac_3c6_cnt = 0;
-        vga_ioport_write(v, port, (uint32_t)val);
+        s->dac_mask = (uint8_t)val;
         return;
     } else if (port == 0x3C7 || port == 0x3C8 || port == 0x3C9) {
         s->dac_3c6_cnt = 0;
@@ -1348,7 +1646,7 @@ static void s3_vga_ioport_write(void *opaque, hwaddr addr, uint64_t val, unsigne
     }
 
     if (port == 0x3C4) {
-        v->sr_index = (uint8_t)val;
+        v->sr_index = (uint8_t)(val & 0x1F);
         return;
     }
     if (port == 0x3C5) {
@@ -1358,7 +1656,7 @@ static void s3_vga_ioport_write(void *opaque, hwaddr addr, uint64_t val, unsigne
             return;
         }
         if (idx >= 0x09) {
-            if (s->sr_lock == 0x06) {
+            if ((s->sr_lock & 0x0F) == 0x06) {
                 s->sr_ext[idx] = (uint8_t)val;
             }
             return;
@@ -1368,11 +1666,11 @@ static void s3_vga_ioport_write(void *opaque, hwaddr addr, uint64_t val, unsigne
     }
 
     if (port == 0x3D4 || port == 0x3B4) {
-        v->cr_index = (uint8_t)val;
+        v->cr_index = (uint8_t)(val & 0x7F);
         return;
     }
     if (port == 0x3D5 || port == 0x3B5) {
-        s3_crtc_write(s, v->cr_index & 0x7F, (uint8_t)val);
+        s3_crtc_write(s, port, v->cr_index & 0x7F, (uint8_t)val);
         return;
     }
 
@@ -1455,15 +1753,31 @@ static const MemoryRegionOps s3_new_mmio_ops = {
     .endianness = DEVICE_LITTLE_ENDIAN,
 };
 
-static inline bool s3_banked_mem_active(const S3VGAState *s)
+static inline bool s3_banked_mem_active(const S3VGAState *s, bool is_write)
 {
     const VGACommonState *v = &s->vga;
     if (!(v->gr[VGA_GFX_MISC] & 0x01)) {
         return false; /* text mode uses standard VGA plane 0/1/2 */
     }
-    return s3_svga_active(s) ||
-           s->s3_bank != 0 ||
-           ((s->cr_ext[0x31 - 0x30] & 0x01) && (v->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M));
+    uint8_t cr31 = s->cr_ext[0x31 - 0x30];
+    /* Non-zero S3 bank (CR35/CR51/CR6A), S3 Enhanced Mode Mapping (CR31[3]=1),
+     * or hi/true-color modes always route 0xA0000 through S3 linear banking
+     * (used by S3VSND.DRV for VRAM sizing and HGC cursor upload to top of VRAM).
+     * Standard VGA Mode-X and Mode 12h never set s3_bank != 0 or CR31[3] != 0. */
+    if (s->s3_bank != 0 || (cr31 & 0x08) != 0 || s3_color_depth_code(s) != 0) {
+        return true;
+    }
+    /* Outside Enhanced Mode, keep Mode-X and 4bpp planar VGA on vga_mem_readb/writeb */
+    if ((v->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M) == 0) {
+        return false;
+    }
+    if (is_write &&
+        ((v->gr[VGA_GFX_MODE] & 0x03) != 0 ||
+         v->sr[VGA_SEQ_PLANE_WRITE] != 0x0F ||
+         v->gr[VGA_GFX_BIT_MASK] != 0xFF)) {
+        return false;
+    }
+    return s3_svga_active(s) || s->s3_bank != 0 || ((cr31 & 0x01) != 0);
 }
 
 /* Legacy 0xA0000..0xBFFFF memory window (MMIO, S3 banked SVGA, or standard VGA) */
@@ -1476,7 +1790,7 @@ static uint64_t s3_legacy_mem_read(void *opaque, hwaddr addr, unsigned size)
         return s3_accel_read(s, (uint16_t)addr, (int)size, true);
     }
 
-    if (addr < 0x10000 && s3_banked_mem_active(s)) {
+    if (addr < 0x10000 && s3_banked_mem_active(s, false)) {
         uint32_t base = ((uint32_t)s->s3_bank << 16) + (uint32_t)addr;
         uint64_t ret = 0;
         for (unsigned i = 0; i < size; i++) {
@@ -1503,7 +1817,7 @@ static void s3_legacy_mem_write(void *opaque, hwaddr addr, uint64_t val, unsigne
         return;
     }
 
-    if (addr < 0x10000 && s3_banked_mem_active(s)) {
+    if (addr < 0x10000 && s3_banked_mem_active(s, true)) {
         uint32_t base = ((uint32_t)s->s3_bank << 16) + (uint32_t)addr;
         if (base < v->vram_size) {
             for (unsigned i = 0; i < size && base + i < v->vram_size; i++) {
@@ -1540,6 +1854,7 @@ static int s3_vga_get_bpp(VGACommonState *v)
     switch (s3_color_depth_code(s)) {
     case 1: return 15;
     case 2: return 16;
+    case 4: return 24;
     case 3: return 32;
     default: return 8;
     }
@@ -1571,7 +1886,14 @@ static void s3_vga_get_resolution(VGACommonState *v, int *pwidth, int *pheight)
     int bpp = s3_bpp_bytes(s);
     uint32_t off_words = v->cr[VGA_CRTC_OFFSET] | ((uint32_t)(s->offset_hi & 0x03) << 8);
     int line_bytes = off_words ? (int)(off_words << 3) : (s3_accel_pitch_px(s) * bpp);
-    int width = (bpp > 1 && h_bytes * bpp > line_bytes) ? (h_bytes / bpp) : h_bytes;
+    int width = h_bytes;
+    if (bpp == 4 && h_bytes * 2 > line_bytes) {
+        width = h_bytes / 4;
+    } else if (bpp == 4 && h_bytes * 4 > line_bytes) {
+        width = h_bytes / 2;
+    } else if (bpp > 1 && h_bytes * bpp > line_bytes) {
+        width = h_bytes / bpp;
+    }
 
     int height = v->cr[VGA_CRTC_V_DISP_END] |
                  ((v->cr[VGA_CRTC_OVERFLOW] & 0x02) << 7) |
@@ -1663,15 +1985,15 @@ static uint32_t s3_hgc_color_rgb(S3VGAState *s, uint32_t raw)
         uint8_t b = c6_to_8(v->palette[idx * 3 + 2]);
         return rgb_to_pixel32(r, g, b);
     } else if (depth == 1) {
-        uint8_t r = ((raw >> 10) & 0x1F) << 3;
-        uint8_t g = ((raw >> 5)  & 0x1F) << 3;
-        uint8_t b = (raw & 0x1F) << 3;
-        return rgb_to_pixel32(r, g, b);
+        uint8_t r5 = (raw >> 10) & 0x1F;
+        uint8_t g5 = (raw >> 5)  & 0x1F;
+        uint8_t b5 = raw & 0x1F;
+        return rgb_to_pixel32((r5 << 3) | (r5 >> 2), (g5 << 3) | (g5 >> 2), (b5 << 3) | (b5 >> 2));
     } else if (depth == 2) {
-        uint8_t r = ((raw >> 11) & 0x1F) << 3;
-        uint8_t g = ((raw >> 5)  & 0x3F) << 2;
-        uint8_t b = (raw & 0x1F) << 3;
-        return rgb_to_pixel32(r, g, b);
+        uint8_t r5 = (raw >> 11) & 0x1F;
+        uint8_t g6 = (raw >> 5)  & 0x3F;
+        uint8_t b5 = raw & 0x1F;
+        return rgb_to_pixel32((r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2));
     }
     return rgb_to_pixel32((raw >> 16) & 0xFF, (raw >> 8) & 0xFF, raw & 0xFF);
 }
@@ -1750,6 +2072,7 @@ static void s3_pci_write_config(PCIDevice *dev, uint32_t addr, uint32_t val, int
         s->cr_ext[0x59 - 0x30] = (bar0 >> 24) & 0xFF;
         s->cr_ext[0x5A - 0x30] = (bar0 >> 16) & 0xC0;
     }
+    s3_update_lfb_mapping(s);
 }
 
 /* ============================================================================
@@ -1764,6 +2087,11 @@ static void s3_vga_reset(DeviceState *dev)
     s->vse_46e8 = 0x08;
     s->sr_lock = 0;
     memset(s->sr_ext, 0, sizeof(s->sr_ext));
+    /* Realistic S3 Trio64/Vision864 PLL power-on defaults (MCLK/DCLK) */
+    s->sr_ext[0x10] = 0x42;
+    s->sr_ext[0x11] = 0x41;
+    s->sr_ext[0x12] = 0x22;
+    s->sr_ext[0x13] = 0x41;
     s->cr_lock1 = 0;
     s->cr_lock2 = 0;
     memset(s->cr_ext, 0, sizeof(s->cr_ext));
@@ -1788,8 +2116,12 @@ static void s3_vga_reset(DeviceState *dev)
     s->hgc_bpos = 0;
     s->hgc_last_en = false;
     s->hgc_dirty = true;
+    s->dac_mask = 0xFF;
     s->dac_3c6_cnt = 0;
     s->dac_cmd = 0;
+    s->sdac_ridx = 0;
+    s->sdac_widx = 0;
+    memset(s->sdac_regs, 0, sizeof(s->sdac_regs));
 
     memset(&s->acc, 0, sizeof(s->acc));
     s->acc.foremix = 0x0027;

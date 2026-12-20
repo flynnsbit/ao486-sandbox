@@ -517,9 +517,13 @@ class QmpVm:
             "-drive",
             "if=ide,index=2,media=cdrom",
             "-drive",
+            "if=ide,index=3,media=cdrom",
+            "-drive",
             "if=floppy,index=0",
             "-drive",
             "if=floppy,index=1",
+            "-serial",
+            "none",
             "-parallel",
             "none",
         ]
@@ -547,6 +551,8 @@ class QmpVm:
                 "mister-mpu401",
                 "-device",
                 "mister-joystick",
+                "-device",
+                "mister-sysctl",
                 "-display",
                 "cocoa,zoom-to-fit=on",
             ]
@@ -564,6 +570,8 @@ class QmpVm:
             "mister-mpu401",
             "-device",
             "mister-joystick",
+            "-device",
+            "mister-sysctl",
             "-display",
             "none",
             "-qmp",
@@ -1072,7 +1080,7 @@ def main() -> int:
     ap.add_argument("--icount", type=int, default=None, help="Optional QEMU -icount shift=N for 486-speed-sensitive games")
     ap.add_argument("--cpu", default=DEFAULT_CPU, help=f"QEMU CPU model (default: {DEFAULT_CPU})")
     ap.add_argument("--vga", default=DEFAULT_VGA, help=f"QEMU -vga option (default: {DEFAULT_VGA})")
-    ap.add_argument("--ram", type=int, default=32, help="Guest RAM in MB (default: 32)")
+    ap.add_argument("--ram", type=int, default=64, help="Guest RAM in MB (default: 64, matches z486 OSD)")
     ap.add_argument("--boot-profile", type=int, default=1, choices=[1, 2, 3, 4], help="CONFIG.SYS boot menu choice (1=EMM386, 2=EXTENDED/No-EMM386, 3=CLEAN, 4=QEMM)")
     ap.add_argument("--strict", action="store_true", help="Disable automatic hardware fallback retries (icount/CPUID/cirrus/no-emm386)")
     ap.add_argument("--verify-cd", default="", help="Quick IMGSET + CHKDRV + DIR D: check path")

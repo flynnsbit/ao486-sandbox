@@ -12,6 +12,8 @@
 #include "hw/core/qdev-properties.h"
 #include "qom/object.h"
 
+extern void mister_sb16_set_mpu_irq(bool level);
+
 #define TYPE_MISTER_MPU401 "mister-mpu401"
 OBJECT_DECLARE_SIMPLE_TYPE(MisterMpu401State, MISTER_MPU401)
 
@@ -34,6 +36,7 @@ static uint32_t mpu401_read(void *opaque, uint32_t addr)
     /* Data port 0x330: ACK byte 0xFE */
     if (s->ack_pending) {
         s->ack_pending = false;
+        mister_sb16_set_mpu_irq(false);
     }
     return 0xfe;
 }
@@ -42,14 +45,18 @@ static void mpu401_write(void *opaque, uint32_t addr, uint32_t val)
 {
     MisterMpu401State *s = opaque;
     if (addr & 1) {
-        /* Command port 0x331 */
+        /* Command port 0x331: SB16 UART-only MPU-401 ignores non-0xFF commands while in UART mode */
         uint8_t cmd = (uint8_t)val;
+        if (s->uart_mode && cmd != 0xff) {
+            return;
+        }
         if (cmd == 0xff) {
             s->uart_mode = false;
         } else if (cmd == 0x3f) {
             s->uart_mode = true;
         }
         s->ack_pending = true;
+        mister_sb16_set_mpu_irq(true);
     } else {
         /* Data port 0x330: MIDI byte out */
         s->tx_bytes++;
@@ -75,10 +82,19 @@ static const Property mpu401_properties[] = {
     DEFINE_PROP_UINT32("iobase", MisterMpu401State, iobase, 0x330),
 };
 
+static void mpu401_reset(DeviceState *dev)
+{
+    MisterMpu401State *s = MISTER_MPU401(dev);
+    s->ack_pending = false;
+    s->uart_mode = false;
+    mister_sb16_set_mpu_irq(false);
+}
+
 static void mpu401_class_init(ObjectClass *klass, const void *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
     dc->realize = mpu401_realize;
+    device_class_set_legacy_reset(dc, mpu401_reset);
     set_bit(DEVICE_CATEGORY_SOUND, dc->categories);
     dc->desc = "MiSTer z486 MPU-401 UART MIDI Interface";
     device_class_set_props(dc, mpu401_properties);

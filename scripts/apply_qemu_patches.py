@@ -174,7 +174,12 @@ def main() -> int:
         "hw/ide/mister_imgset.c",
         "hw/ide/mister_cdda.c",
         "hw/audio/mister_mpu401.c",
+        "hw/audio/sb16.c",
+        "hw/audio/adlib.c",
+        "hw/audio/fmopl.c",
+        "hw/audio/fmopl.h",
         "hw/input/mister_joystick.c",
+        "hw/misc/mister_sysctl.c",
         "hw/display/s3_vga.c",
     ):
         src = repo_root / "qemu-src" / rel
@@ -232,6 +237,16 @@ def main() -> int:
         "mister_joystick.c",
         "system_ss.add(when: 'CONFIG_PCKBD', if_true: files('pckbd.c'))",
         "system_ss.add(when: 'CONFIG_PCKBD', if_true: files('pckbd.c', 'mister_joystick.c'))",
+    )
+
+    # 3e. hw/misc/meson.build (MiSTer z486 SYSCTL at 0x8888..0x888F)
+    patch_replace(
+        qemu_dir / "hw" / "misc" / "meson.build",
+        "mister_sysctl.c",
+        "system_ss.add(when: 'CONFIG_LASI', if_true: files('lasi.c'))",
+        "system_ss.add(when: 'CONFIG_LASI', if_true: files('lasi.c'))\n\n"
+        "# MiSTer z486/AO486 SYSCTL ISA device\n"
+        "system_ss.add(when: 'CONFIG_ISA_BUS', if_true: files('mister_sysctl.c'))",
     )
 
     # 4. hw/ide/core.c (extern decls + 0xFA command table + ide_is_pio_out)
@@ -404,7 +419,7 @@ def main() -> int:
     )
     patch_replace(
         atapi_path,
-        "bdrv_cue_get_leadout_lba(blk_bs(s->blk))",
+        "transfer_request == 0xf0",
         "    lba = ldl_be_p(buf + 2);\n"
         "    if (lba >= total_sectors || nb_sectors > total_sectors - lba) {\n"
         "        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);\n"
@@ -436,7 +451,9 @@ def main() -> int:
         "        return;\n"
         "    }\n"
         "    uint32_t cue_leadout = bdrv_cue_get_leadout_lba(blk_bs(s->blk));\n"
-        "    bool want_raw_cdda = (transfer_request == 0xf8) ||\n"
+        "    bool want_raw_cdda = (transfer_request == 0xf8 || transfer_request == 0xf0 ||\n"
+        "                          transfer_request == 0x58 || transfer_request == 0x78 ||\n"
+        "                          transfer_request == 0xb8) ||\n"
         "                         (transfer_request == 0x10 && (((buf[1] >> 2) & 7) == 1 || (cue_leadout > total_sectors && lba >= total_sectors)));\n"
         "    uint64_t max_lba = (want_raw_cdda && cue_leadout > total_sectors) ? cue_leadout : total_sectors;\n"
         "    if (lba >= max_lba || nb_sectors > max_lba - lba) {\n"
@@ -447,6 +464,7 @@ def main() -> int:
         "    if (!validate_bcl(s)) {\n"
         "        return;\n"
         "    }\n\n"
+        "    mister_cdda_stop(s);\n\n"
         "    switch (transfer_request) {\n"
         "    case 0x10:\n"
         "        if (!want_raw_cdda) {\n"
@@ -456,22 +474,43 @@ def main() -> int:
         "        }\n"
         "        /* fall through for MMC-2 CD-DA audio sector (2352B User Data) */\n"
         "    case 0xf8:\n"
-        "        /* read raw 2352-byte data or Red Book audio sectors directly from BIN/CUE */\n"
-        "        if (cue_leadout > 0 && nb_sectors * 2352U <= (unsigned int)s->io_buffer_total_len) {\n"
-        "            bool raw_ok = true;\n"
-        "            for (unsigned int i = 0; i < nb_sectors; i++) {\n"
-        "                if (bdrv_cue_read_raw_sector(blk_bs(s->blk), lba + i, s->io_buffer + i * 2352U) != 2352) {\n"
-        "                    raw_ok = false;\n"
+        "    case 0xf0:\n"
+        "    case 0x58:\n"
+        "    case 0x78:\n"
+        "    case 0xb8: {\n"
+        "        unsigned int sec_sz = (transfer_request == 0x58 || transfer_request == 0x78 ||\n"
+        "                               transfer_request == 0xb8) ? 2336U : 2352U;\n"
+        "        unsigned int sec_off = (sec_sz == 2336U) ? 16U : 0U;\n"
+        "        if (cue_leadout > 0) {\n"
+        "            if ((uint64_t)nb_sectors * sec_sz > (uint64_t)s->io_buffer_total_len) {\n"
+        "                /* Avoid falling through to ide_atapi_cmd_read() assert() on audio LBAs */\n"
+        "                if (lba >= total_sectors || lba + nb_sectors > total_sectors || sec_sz == 2336U) {\n"
+        "                    ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);\n"
+        "                    break;\n"
+        "                }\n"
+        "            } else {\n"
+        "                bool raw_ok = true;\n"
+        "                uint8_t tmp[2352];\n"
+        "                for (unsigned int i = 0; i < nb_sectors; i++) {\n"
+        "                    if (bdrv_cue_read_raw_sector(blk_bs(s->blk), lba + i, tmp) != 2352) {\n"
+        "                        raw_ok = false;\n"
+        "                        break;\n"
+        "                    }\n"
+        "                    memcpy(s->io_buffer + i * sec_sz, tmp + sec_off, sec_sz);\n"
+        "                }\n"
+        "                if (raw_ok) {\n"
+        "                    ide_atapi_cmd_reply(s, (int)(nb_sectors * sec_sz), (int)(nb_sectors * sec_sz));\n"
         "                    break;\n"
         "                }\n"
         "            }\n"
-        "            if (raw_ok) {\n"
-        "                ide_atapi_cmd_reply(s, (int)(nb_sectors * 2352U), (int)(nb_sectors * 2352U));\n"
-        "                break;\n"
-        "            }\n"
+        "        }\n"
+        "        if (lba >= total_sectors || nb_sectors > total_sectors - lba) {\n"
+        "            ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);\n"
+        "            break;\n"
         "        }\n"
         "        ide_atapi_cmd_read(s, lba, nb_sectors, 2352);\n"
-        "        break;",
+        "        break;\n"
+        "    }",
     )
     patch_replace(
         atapi_path,
@@ -503,12 +542,22 @@ def main() -> int:
     )
     patch_replace(
         atapi_path,
-        "mister_cdda_stop(s);",
-        "    if (loej) {\n",
-        "    if (!start) {\n"
+        "    } else if (!start) {\n        mister_cdda_stop(s);\n    }",
+        "        if (s->tray_open != !start) {\n"
+        "            blk_eject(s->blk, !start);\n"
+        "            s->tray_open = !start;\n"
+        "        }\n"
+        "    }",
+        "        if (!start) {\n"
+        "            mister_cdda_stop(s);\n"
+        "        }\n\n"
+        "        if (s->tray_open != !start) {\n"
+        "            blk_eject(s->blk, !start);\n"
+        "            s->tray_open = !start;\n"
+        "        }\n"
+        "    } else if (!start) {\n"
         "        mister_cdda_stop(s);\n"
-        "    }\n\n"
-        "    if (loej) {\n",
+        "    }",
     )
     patch_replace(
         atapi_path,
@@ -607,175 +656,7 @@ def main() -> int:
     else:
         print("  [ok] atapi.c already patched (mister_cdda_play_audio table)")
 
-    # 6. hw/audio/sb16.c (DSP 0xE2, 10us probe timer, CT1741 8-bit DMA fallback, voice order)
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "int e2_pending;",
-        "    int nzero;\n",
-        "    int nzero;\n"
-        "    int e2_value;\n"
-        "    int e2_count;\n"
-        "    int e2_pending;\n",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "audio_be_set_active_out(s->audio_be, s->voice, 1);\n        k->hold_DREQ",
-        "    if (hold) {\n"
-        "        k->hold_DREQ(isa_dma, dma);\n"
-        "        audio_be_set_active_out(s->audio_be, s->voice, 1);\n"
-        "    }",
-        "    if (hold) {\n"
-        "        audio_be_set_active_out(s->audio_be, s->voice, 1);\n"
-        "        k->hold_DREQ(isa_dma, dma);\n"
-        "    }",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "s->dma_running && s->dma_auto == 0 && s->left_till_irq > 0 && s->left_till_irq <= 64",
-        "static void aux_timer (void *opaque)\n"
-        "{\n"
-        "    SB16State *s = opaque;\n"
-        "    s->can_write = 1;\n"
-        "    qemu_irq_raise (s->pic);\n"
-        "}",
-        "static void aux_timer (void *opaque)\n"
-        "{\n"
-        "    SB16State *s = opaque;\n"
-        "    s->can_write = 1;\n"
-        "    if (s->dma_running && s->dma_auto == 0 && s->left_till_irq > 0 && s->left_till_irq <= 64) {\n"
-        "        int dma = s->use_hdma ? s->hdma : s->dma;\n"
-        "        IsaDma *isa_dma = s->use_hdma ? s->isa_hdma : s->isa_dma;\n"
-        "        IsaDmaClass *k = ISADMA_GET_CLASS(isa_dma);\n"
-        "        s->left_till_irq = s->block_size;\n"
-        "        s->mixer_regs[0x82] |= (s->fmt_bits == 16) ? 2 : 1;\n"
-        "        qemu_irq_raise (s->pic);\n"
-        "        control (s, 0);\n"
-        "        speaker (s, 0);\n"
-        "        k->release_DREQ(isa_dma, dma);\n"
-        "        return;\n"
-        "    }\n"
-        "    s->mixer_regs[0x82] |= 1;\n"
-        "    qemu_irq_raise (s->pic);\n"
-        "}",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "QEMU_CLOCK_VIRTUAL) + 50000",
-        "    continue_dma8 (s);\n"
-        "    speaker (s, 1);\n"
-        "}",
-        "    continue_dma8 (s);\n"
-        "    speaker (s, 1);\n"
-        "    if (!s->dma_auto && s->block_size > 0 && s->block_size <= 64 && s->aux_ts) {\n"
-        "        timer_mod(s->aux_ts, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000);\n"
-        "    }\n"
-        "}",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "(s->mixer_regs[0x81] & 0xe0) != 0",
-        "static void dma_cmd (SB16State *s, uint8_t cmd, uint8_t d0, int dma_len)\n"
-        "{\n"
-        "    s->use_hdma = cmd < 0xc0;",
-        "static void dma_cmd (SB16State *s, uint8_t cmd, uint8_t d0, int dma_len)\n"
-        "{\n"
-        "    /* On real SB16 (CT1741), 16-bit commands (0xB0..0xBF) fall back to the\n"
-        "     * 8-bit DMA channel when mixer reg 0x81 has no 16-bit DMA bits (5..7) set. */\n"
-        "    s->use_hdma = (cmd < 0xc0) && ((s->mixer_regs[0x81] & 0xe0) != 0);",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "control (s, 1);\n    speaker (s, 1);\n    if (!s->dma_auto",
-        "    control (s, 1);\n"
-        "    speaker (s, 1);\n"
-        "}",
-        "    control (s, 1);\n"
-        "    speaker (s, 1);\n"
-        "    if (!s->dma_auto && s->block_size > 0 && s->block_size <= 64 && s->aux_ts) {\n"
-        "        timer_mod(s->aux_ts, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000);\n"
-        "    }\n"
-        "}",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "ticks < NANOSECONDS_PER_SECOND / 1024) {\n                    s->mixer_regs[0x82] |= 1;",
-        "                if (ticks < NANOSECONDS_PER_SECOND / 1024) {\n"
-        "                    qemu_irq_raise (s->pic);\n"
-        "                }",
-        "                if (ticks < NANOSECONDS_PER_SECOND / 1024) {\n"
-        "                    s->mixer_regs[0x82] |= 1;\n"
-        "                    qemu_irq_raise (s->pic);\n"
-        "                }",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "e2_incr_table",
-        "        case 0xe2:\n"
-        "#if DEBUG\n"
-        "            d0 = dsp_get_data (s);\n"
-        "            printf (\"E2 = %#x\\n\", d0);\n"
-        "#endif\n"
-        "            break;",
-        "        case 0xe2:\n"
-        "            {\n"
-        "                static const int e2_incr_table[4][9] = {\n"
-        "                    {  0x01, -0x02, -0x04,  0x08, -0x10,  0x20,  0x40, -0x80, -106 },\n"
-        "                    { -0x01,  0x02, -0x04,  0x08,  0x10, -0x20,  0x40, -0x80,  165 },\n"
-        "                    { -0x01,  0x02,  0x04, -0x08,  0x10, -0x20, -0x40,  0x80, -151 },\n"
-        "                    {  0x01, -0x02,  0x04, -0x08, -0x10,  0x20, -0x40,  0x80,   90 },\n"
-        "                };\n"
-        "                IsaDmaClass *k = ISADMA_GET_CLASS(s->isa_dma);\n"
-        "                d0 = dsp_get_data (s);\n"
-        "                for (int i = 0; i < 8; i++) {\n"
-        "                    if ((d0 >> i) & 1) {\n"
-        "                        s->e2_value += e2_incr_table[s->e2_count % 4][i];\n"
-        "                    }\n"
-        "                }\n"
-        "                s->e2_value += e2_incr_table[s->e2_count % 4][8];\n"
-        "                s->e2_count++;\n"
-        "                s->e2_pending = 1;\n"
-        "                k->hold_DREQ(s->isa_dma, s->dma);\n"
-        "                k->schedule(s->isa_dma);\n"
-        "            }\n"
-        "            break;",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "s->e2_value = 0xaa;",
-        "    s->cmd = -1;\n",
-        "    s->cmd = -1;\n"
-        "    s->e2_value = 0xaa;\n"
-        "    s->e2_count = 0;\n"
-        "    s->e2_pending = 0;\n",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "if (s->e2_pending && nchan == s->dma",
-        "    SB16State *s = opaque;\n"
-        "    int till, copy, written, free;\n\n"
-        "    if (s->block_size <= 0) {",
-        "    SB16State *s = opaque;\n"
-        "    int till, copy, written, free;\n\n"
-        "    if (s->e2_pending && nchan == s->dma && dma_len > 0) {\n"
-        "        uint8_t b = (uint8_t)(s->e2_value & 0xff);\n"
-        "        IsaDmaClass *k = ISADMA_GET_CLASS(s->isa_dma);\n"
-        "        k->write_memory(s->isa_dma, nchan, &b, dma_pos, 1);\n"
-        "        s->e2_pending = 0;\n"
-        "        k->release_DREQ(s->isa_dma, s->dma);\n"
-        "        return (dma_pos + 1) % dma_len;\n"
-        "    }\n\n"
-        "    if (s->block_size <= 0) {",
-    )
-    patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
-        "s->mixer_regs[0x82] |= (s->fmt_bits == 16) ? 2 : 1;\n        qemu_irq_raise (s->pic);\n        if (s->dma_auto == 0)",
-        "        s->mixer_regs[0x82] |= (nchan & 4) ? 2 : 1;\n"
-        "        qemu_irq_raise (s->pic);\n"
-        "        if (s->dma_auto == 0)",
-        "        s->mixer_regs[0x82] |= (s->fmt_bits == 16) ? 2 : 1;\n"
-        "        qemu_irq_raise (s->pic);\n"
-        "        if (s->dma_auto == 0)",
-    )
+    # 6. hw/audio/sb16.c + adlib.c + fmopl.c + fmopl.h are copied verbatim from qemu-src/hw/audio/
 
     # 7. hw/display/vga.c (precise retrace CR10, bounds, post_load, and PAS graphics fix)
     patch_replace(
@@ -842,7 +723,7 @@ def main() -> int:
     )
     patch_replace(
         qemu_dir / "hw" / "timer" / "i8254_common.c",
-        "    case 2:\n    case 6:\n        if ((d % s->count)",
+        "    case 2:\n    case 6:",
         "    case 2:\n"
         "        if ((d % s->count) == 0 && d != 0) {\n"
         "            out = 1;\n"
@@ -855,10 +736,10 @@ def main() -> int:
         "        break;",
         "    case 2:\n"
         "    case 6:\n"
-        "        if ((d % s->count) == 0 && d != 0) {\n"
-        "            out = 1;\n"
+        "        if (s->irq_timer) {\n"
+        "            out = ((d % s->count) == 0 && d != 0) ? 1 : 0;\n"
         "        } else {\n"
-        "            out = 0;\n"
+        "            out = ((d % s->count) == 0 && d != 0) ? 0 : 1;\n"
         "        }\n"
         "        break;\n"
         "    case 3:\n"
@@ -973,587 +854,219 @@ def main() -> int:
             "        [cocoaView setNeedsDisplayInRect:NSInsetRect(rect, -1, -1)];",
         )
 
-    # 8c. hw/audio/sb16.c: preserve mixer[0x80] IRQ bits on MiSTer SBCTL.EXE 0xAD/0xAE writes,
-    #     full CT1745/CT1345 mixer coupling + exact sound.v logarithmic gain LUT for Voice, FM, and CD-DA.
-    sb16_c = qemu_dir / "hw" / "audio" / "sb16.c"
+    # 8c/8d: sb16.c, adlib.c, fmopl.c, fmopl.h are copied verbatim from qemu-src/hw/audio/
+
+    # 8e. Round 3 First-Principles Parity Upgrades (ATAPI SEEK/READ_CD/ModeSense/TOC1,
+    #     PC Speaker 15.085us Port 0x61 refresh + SB16 0x3B gain, PIT GATE2=0, RTC Reg C PF)
     patch_replace(
-        sb16_c,
-        "uint32_t voice_gain_l;",
-        "    int mixer_nreg;\n"
-        "    uint8_t mixer_regs[256];\n"
-        "    PortioList portio_list;",
-        "    int mixer_nreg;\n"
-        "    uint8_t mixer_regs[256];\n"
-        "    int sbp;\n"
-        "    uint32_t voice_gain_l;\n"
-        "    uint32_t voice_gain_r;\n"
-        "    PortioList portio_list;",
+        qemu_dir / "hw" / "ide" / "core.c",
+        "extern void mister_cdda_stop(IDEState *s);",
+        "static void ide_reset(IDEState *s)\n{\n    trace_ide_reset(s);",
+        "extern void mister_cdda_stop(IDEState *s);\n\n"
+        "static void ide_reset(IDEState *s)\n{\n    trace_ide_reset(s);\n"
+        "    if (s->drive_kind == IDE_CD) {\n        mister_cdda_stop(s);\n    }",
     )
     patch_replace(
-        sb16_c,
-        "extern void mister_opl3_set_sb_vol(",
-        "#include \"qemu/timer.h\"\n",
-        "#include \"qemu/timer.h\"\n"
-        "extern void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r);\n"
-        "extern void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r);\n",
+        atapi_path,
+        "extern void mister_cdda_seek(IDEState *s, uint32_t lba);",
+        "extern void mister_cdda_stop(IDEState *s);",
+        "extern void mister_cdda_stop(IDEState *s);\n"
+        "extern void mister_cdda_seek(IDEState *s, uint32_t lba);\n"
+        "extern bool bdrv_cue_find_track(BlockDriverState *bs, uint32_t lba,\n"
+        "                                uint8_t *track_out, uint8_t *is_audio_out,\n"
+        "                                uint32_t *track_start_lba_out);",
     )
     patch_replace(
-        sb16_c,
-        "static void sb16_sync_mixer_gains(",
-        "static void SB_audio_callback (void *opaque, int free);\n",
-        "static void SB_audio_callback (void *opaque, int free);\n\n"
-        "/* Exact 2 dB / 4 dB gain tables from z486_MiSTer/src/soc/sound/sound.v:496-543 */\n"
-        "static uint32_t sb16_vol5_to_gain(uint8_t vol5, int sbp)\n"
-        "{\n"
-        "    static const uint16_t sbp_lut[8] = {\n"
-        "        0x0148, 0x0A31, 0x1456, 0x2893, 0x4827, 0x725A, 0xB53C, 0xFFFF\n"
-        "    };\n"
-        "    static const uint16_t sb16_lut[32] = {\n"
-        "        0x0034, 0x0042, 0x0053, 0x0068, 0x0083, 0x00A5, 0x00CF, 0x0105,\n"
-        "        0x0148, 0x019E, 0x0209, 0x028F, 0x0339, 0x040F, 0x051C, 0x066E,\n"
-        "        0x0818, 0x0A31, 0x0CD5, 0x1027, 0x1456, 0x199A, 0x203A, 0x2893,\n"
-        "        0x3314, 0x404E, 0x50F4, 0x65EA, 0x804E, 0xA186, 0xCB59, 0xFFFF\n"
-        "    };\n"
-        "    vol5 &= 0x1F;\n"
-        "    if (vol5 == 31) {\n"
-        "        return 65536U;\n"
-        "    }\n"
-        "    return sbp ? (uint32_t)sbp_lut[(vol5 >> 1) & 7] : (uint32_t)sb16_lut[vol5];\n"
+        atapi_path,
+        "case 0x3f: /* All Mode Pages",
+        "            ide_atapi_cmd_reply(s, 30, max_len);\n"
+        "            break;\n"
+        "        default:",
+        "            ide_atapi_cmd_reply(s, 30, max_len);\n"
+        "            break;\n"
+        "        case 0x3f: /* All Mode Pages (0x01 + 0x0E + 0x2A) */\n"
+        "        {\n"
+        "            uint8_t p_audio[24];\n"
+        "            mister_cdda_mode_sense_audio(s, p_audio, 0);\n"
+        "            memset(buf, 0, 62);\n"
+        "            stw_be_p(&buf[0], 62 - 2);\n"
+        "            buf[2] = 0x70;\n"
+        "            buf[8] = MODE_PAGE_R_W_ERROR; buf[9] = 10; buf[10] = 0x05; buf[11] = 0x03;\n"
+        "            memcpy(&buf[20], &p_audio[8], 16);\n"
+        "            buf[36] = MODE_PAGE_CAPABILITIES; buf[37] = 24; buf[38] = 0x3b; buf[40] = 0x71;\n"
+        "            buf[41] = 3 << 5; buf[42] = (1 << 0) | (1 << 3) | (1 << 5) | (s->tray_locked ? (1 << 1) : 0);\n"
+        "            buf[43] = 0x03; stw_be_p(&buf[44], 704); buf[46] = 1; stw_be_p(&buf[48], 512); stw_be_p(&buf[50], 704);\n"
+        "            ide_atapi_cmd_reply(s, 62, max_len);\n"
+        "            break;\n"
+        "        }\n"
+        "        default:",
+    )
+    patch_replace(
+        atapi_path,
+        "    mister_cdda_stop(s);\n    ide_atapi_cmd_read(s, lba, nb_sectors, 2048);",
+        "    ide_atapi_cmd_read(s, lba, nb_sectors, 2048);\n"
         "}\n\n"
-        "static void sb16_sync_mixer_gains(SB16State *s)\n"
+        "static void cmd_read_cd(IDEState *s, uint8_t* buf)\n",
+        "    mister_cdda_stop(s);\n"
+        "    ide_atapi_cmd_read(s, lba, nb_sectors, 2048);\n"
+        "}\n\n"
+        "static void cmd_read_cd(IDEState *s, uint8_t* buf)\n",
+    )
+    patch_replace(
+        atapi_path,
+        "mister_cdda_seek(s, lba);",
+        "static void cmd_seek(IDEState *s, uint8_t* buf)\n"
         "{\n"
-        "    uint32_t ml = sb16_vol5_to_gain(s->mixer_regs[0x30] >> 3, s->sbp);\n"
-        "    uint32_t mr = sb16_vol5_to_gain(s->mixer_regs[0x31] >> 3, s->sbp);\n"
-        "    uint32_t vl = sb16_vol5_to_gain(s->mixer_regs[0x32] >> 3, s->sbp);\n"
-        "    uint32_t vr = sb16_vol5_to_gain(s->mixer_regs[0x33] >> 3, s->sbp);\n"
-        "    uint32_t fl = sb16_vol5_to_gain(s->mixer_regs[0x34] >> 3, s->sbp);\n"
-        "    uint32_t fr = sb16_vol5_to_gain(s->mixer_regs[0x35] >> 3, s->sbp);\n"
-        "    uint8_t cd_en = s->mixer_regs[0x3c];\n"
-        "    uint32_t cl = (cd_en & 0x04) ? sb16_vol5_to_gain(s->mixer_regs[0x36] >> 3, s->sbp) : 0U;\n"
-        "    uint32_t cr = (cd_en & 0x02) ? sb16_vol5_to_gain(s->mixer_regs[0x37] >> 3, s->sbp) : 0U;\n\n"
-        "    s->voice_gain_l = (uint32_t)(((uint64_t)vl * ml) >> 16);\n"
-        "    s->voice_gain_r = (uint32_t)(((uint64_t)vr * mr) >> 16);\n"
-        "    mister_opl3_set_sb_vol((uint32_t)(((uint64_t)fl * ml) >> 16),\n"
-        "                           (uint32_t)(((uint64_t)fr * mr) >> 16));\n"
-        "    uint32_t cdl = (uint32_t)(((uint64_t)cl * ml) >> 16);\n"
-        "    uint32_t cdr = (uint32_t)(((uint64_t)cr * mr) >> 16);\n"
-        "    mister_cdda_set_sb_vol((uint8_t)((cdl * 255U + 32768U) >> 16),\n"
-        "                           (uint8_t)((cdr * 255U + 32768U) >> 16));\n"
-        "}\n",
-    )
-    patch_replace(
-        sb16_c,
-        "s->mixer_regs[0x3c] = 0x1f; /* CT1745 default",
-        "    for (i = 0x30; i < 0x48; i++) {\n"
-        "        s->mixer_regs[i] = 0x20;\n"
-        "    }\n"
-        "}",
-        "    for (i = 0x30; i < 0x48; i++) {\n"
-        "        s->mixer_regs[i] = 0x20;\n"
-        "    }\n"
-        "    /* Real CT1745 power-on defaults (matches z486_MiSTer sound.v:339-345) */\n"
-        "    s->mixer_regs[0x04] = 0xee;\n"
-        "    s->mixer_regs[0x22] = 0xee;\n"
-        "    s->mixer_regs[0x26] = 0xee;\n"
-        "    s->mixer_regs[0x28] = 0xee;\n"
-        "    s->mixer_regs[0x2e] = 0xee;\n"
-        "    s->mixer_regs[0x30] = s->mixer_regs[0x31] = 0xe8;\n"
-        "    s->mixer_regs[0x32] = s->mixer_regs[0x33] = 0xe8;\n"
-        "    s->mixer_regs[0x34] = s->mixer_regs[0x35] = 0xe8;\n"
-        "    s->mixer_regs[0x36] = s->mixer_regs[0x37] = 0xe8;\n"
-        "    s->mixer_regs[0x38] = s->mixer_regs[0x39] = 0xe8;\n"
-        "    s->mixer_regs[0x3b] = 0xc0;\n"
-        "    s->mixer_regs[0x3c] = 0x1f; /* CT1745 default: Mic/CD/Line outputs enabled */\n"
-        "    s->mixer_regs[0x44] = s->mixer_regs[0x45] = 0x80;\n"
-        "    s->mixer_regs[0x46] = s->mixer_regs[0x47] = 0x80;\n"
-        "    s->voice_gain_l = 65536U;\n"
-        "    s->voice_gain_r = 65536U;\n"
-        "    mister_opl3_set_sb_vol(65536U, 65536U);\n"
-        "    mister_cdda_set_sb_vol(0xff, 0xff);\n"
-        "}",
-    )
-    patch_replace(
-        sb16_c,
-        "sb16_sync_cdda_vol(s);",
-        "    s->mixer_regs[s->mixer_nreg] = val;\n}",
-        "    s->mixer_regs[s->mixer_nreg] = val;\n"
-        "    /* CT1745 / CT1345 mixer coupling (matches z486_MiSTer sound.v:305-405) */\n"
-        "    uint8_t mapped_l = s->sbp ? (uint8_t)(((0x10 | ((val >> 4) & 0x0E) | 0x01) << 3))\n"
-        "                              : (uint8_t)((val & 0xf0) | 0x08);\n"
-        "    uint8_t mapped_r = s->sbp ? (uint8_t)(((0x10 | (val & 0x0E) | 0x01) << 3))\n"
-        "                              : (uint8_t)(((val & 0x0f) << 4) | 0x08);\n"
-        "    switch (s->mixer_nreg) {\n"
-        "    case 0x00:\n"
-        "        reset_mixer(s);\n"
+        "    unsigned int lba;\n"
+        "    uint64_t total_sectors = s->nb_sectors >> 2;\n\n"
+        "    lba = ldl_be_p(buf + 2);\n"
+        "    if (lba >= total_sectors) {\n"
+        "        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);\n"
         "        return;\n"
-        "    case 0x22:\n"
-        "        s->mixer_regs[0x30] = mapped_l;\n"
-        "        s->mixer_regs[0x31] = mapped_r;\n"
-        "        break;\n"
-        "    case 0x04:\n"
-        "        s->mixer_regs[0x32] = mapped_l;\n"
-        "        s->mixer_regs[0x33] = mapped_r;\n"
-        "        break;\n"
-        "    case 0x26:\n"
-        "        s->mixer_regs[0x34] = mapped_l;\n"
-        "        s->mixer_regs[0x35] = mapped_r;\n"
-        "        break;\n"
-        "    case 0x28:\n"
-        "        s->mixer_regs[0x36] = mapped_l;\n"
-        "        s->mixer_regs[0x37] = mapped_r;\n"
-        "        break;\n"
-        "    case 0x2e:\n"
-        "        s->mixer_regs[0x38] = mapped_l;\n"
-        "        s->mixer_regs[0x39] = mapped_r;\n"
-        "        break;\n"
-        "    case 0x30: case 0x31:\n"
-        "        s->mixer_regs[0x22] = (s->mixer_regs[0x30] & 0xf0) | ((s->mixer_regs[0x31] >> 4) & 0x0f);\n"
-        "        break;\n"
-        "    case 0x32: case 0x33:\n"
-        "        s->mixer_regs[0x04] = (s->mixer_regs[0x32] & 0xf0) | ((s->mixer_regs[0x33] >> 4) & 0x0f);\n"
-        "        break;\n"
-        "    case 0x34: case 0x35:\n"
-        "        s->mixer_regs[0x26] = (s->mixer_regs[0x34] & 0xf0) | ((s->mixer_regs[0x35] >> 4) & 0x0f);\n"
-        "        break;\n"
-        "    case 0x36: case 0x37:\n"
-        "        s->mixer_regs[0x28] = (s->mixer_regs[0x36] & 0xf0) | ((s->mixer_regs[0x37] >> 4) & 0x0f);\n"
-        "        break;\n"
-        "    case 0x38: case 0x39:\n"
-        "        s->mixer_regs[0x2e] = (s->mixer_regs[0x38] & 0xf0) | ((s->mixer_regs[0x39] >> 4) & 0x0f);\n"
-        "        break;\n"
-        "    default:\n"
-        "        break;\n"
-        "    }\n"
-        "    if (s->mixer_nreg == 0x04 || s->mixer_nreg == 0x22 || s->mixer_nreg == 0x26 ||\n"
-        "        s->mixer_nreg == 0x28 || (s->mixer_nreg >= 0x30 && s->mixer_nreg <= 0x37) ||\n"
-        "        s->mixer_nreg == 0x3c) {\n"
-        "        /* sb16_sync_cdda_vol(s); — sync Voice, FM, and CD-DA via exact sound.v gain LUT */\n"
-        "        sb16_sync_mixer_gains(s);\n"
-        "    }\n"
+        "    }\n\n"
+        "    ide_atapi_cmd_ok(s);\n"
+        "}",
+        "static void cmd_seek(IDEState *s, uint8_t* buf)\n"
+        "{\n"
+        "    unsigned int lba;\n"
+        "    uint64_t total_sectors = s->nb_sectors >> 2;\n"
+        "    uint32_t cue_leadout = bdrv_cue_get_leadout_lba(blk_bs(s->blk));\n"
+        "    uint64_t max_lba = (cue_leadout > total_sectors) ? cue_leadout : total_sectors;\n\n"
+        "    lba = ldl_be_p(buf + 2);\n"
+        "    if (lba >= max_lba) {\n"
+        "        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);\n"
+        "        return;\n"
+        "    }\n\n"
+        "    mister_cdda_seek(s, lba);\n"
+        "    ide_atapi_cmd_ok(s);\n"
         "}",
     )
     patch_replace(
-        sb16_c,
-        "s->voice_gain_l < 65536U",
-        "        copied = k->read_memory(isa_dma, nchan, tmpbuf, dma_pos, to_copy);\n"
-        "        copied = audio_be_write(s->audio_be, s->voice, tmpbuf, copied);",
-        "        copied = k->read_memory(isa_dma, nchan, tmpbuf, dma_pos, to_copy);\n"
-        "        if (copied > 0 && (s->voice_gain_l < 65536U || s->voice_gain_r < 65536U)) {\n"
-        "            uint32_t gl = s->voice_gain_l;\n"
-        "            uint32_t gr = s->fmt_stereo ? s->voice_gain_r : s->voice_gain_l;\n"
-        "            if (s->fmt_bits == 16) {\n"
-        "                int ns = copied >> 1;\n"
-        "                if (s->fmt_signed) {\n"
-        "                    int16_t *p = (int16_t *)tmpbuf;\n"
-        "                    for (int i = 0; i < ns; i++) {\n"
-        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
-        "                        p[i] = (int16_t)(((int64_t)p[i] * g) >> 16);\n"
-        "                    }\n"
-        "                } else {\n"
-        "                    uint16_t *p = (uint16_t *)tmpbuf;\n"
-        "                    for (int i = 0; i < ns; i++) {\n"
-        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
-        "                        int32_t v = (int32_t)p[i] - 32768;\n"
-        "                        p[i] = (uint16_t)((int32_t)(((int64_t)v * g) >> 16) + 32768);\n"
-        "                    }\n"
-        "                }\n"
-        "            } else {\n"
-        "                if (s->fmt_signed) {\n"
-        "                    int8_t *p = (int8_t *)tmpbuf;\n"
-        "                    for (int i = 0; i < copied; i++) {\n"
-        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
-        "                        p[i] = (int8_t)(((int32_t)p[i] * (int32_t)g) >> 16);\n"
-        "                    }\n"
-        "                } else {\n"
-        "                    for (int i = 0; i < copied; i++) {\n"
-        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
-        "                        int32_t v = (int32_t)tmpbuf[i] - 128;\n"
-        "                        tmpbuf[i] = (uint8_t)((((v * (int32_t)g) >> 16) + 128) & 0xFF);\n"
-        "                    }\n"
-        "                }\n"
-        "            }\n"
-        "        }\n"
-        "        copied = audio_be_write(s->audio_be, s->voice, tmpbuf, copied);",
-    )
-    patch_replace(
-        sb16_c,
-        "s->sbp = 1;",
-        "    case 0x80:\n"
-        "        {\n"
-        "            int irq = irq_of_magic (val);\n"
-        "            ldebug(\"setting irq to %d (val=0x%x)\", irq, val);\n"
-        "            if (irq > 0) {\n"
-        "                s->irq = irq;\n"
-        "            }\n"
-        "        }\n"
+        atapi_path,
+        "uint8_t t1_is_audio = 0;",
+        "    case 1:\n"
+        "        /* multi session : single session starting at Track 1 (DATA, LBA 0) */\n"
+        "        memset(buf, 0, 12);\n"
+        "        buf[1] = 0x0a;\n"
+        "        buf[2] = 0x01;\n"
+        "        buf[3] = 0x01;\n"
+        "        buf[5] = 0x14;\n"
+        "        buf[6] = 0x01;\n"
+        "        ide_atapi_cmd_reply(s, 12, max_len);\n"
         "        break;",
-        "    case 0x80:\n"
-        "        {\n"
-        "            /* MiSTer z486/AO486 SBCTL.EXE writes 0xAD (SBPro) / 0xAE (SB16) to 0x80;\n"
-        "             * matching sound.v:280-282, switch sbp mode without clobbering IRQ bits. */\n"
-        "            if (val == 0xad) {\n"
-        "                s->sbp = 1;\n"
-        "                sb16_sync_mixer_gains(s);\n"
-        "                return;\n"
-        "            }\n"
-        "            if (val == 0xae) {\n"
-        "                s->sbp = 0;\n"
-        "                sb16_sync_mixer_gains(s);\n"
-        "                return;\n"
-        "            }\n"
-        "            int irq = irq_of_magic (val);\n"
-        "            ldebug(\"setting irq to %d (val=0x%x)\", irq, val);\n"
-        "            if (irq > 0) {\n"
-        "                s->irq = irq;\n"
-        "            }\n"
-        "        }\n"
-        "        break;",
-    )
-
-    # 8d. hw/audio/fmopl.h + fmopl.c + adlib.c: True Stereo Dual-Bank OPL3
-    #     (YMF262 waveforms 0..7 + per-channel 0xC0..0xC8 L/R stereo panning).
-    fmopl_h = qemu_dir / "hw" / "audio" / "fmopl.h"
-    fmopl_c = qemu_dir / "hw" / "audio" / "fmopl.c"
-    patch_replace(
-        fmopl_h,
-        "uint8_t pan;",
-        "\tuint8_t keyon;\t\t/* key on/off flag                     */\n} OPL_CH;",
-        "\tuint8_t keyon;\t\t/* key on/off flag                     */\n"
-        "\tuint8_t pan;\t\t/* OPL3 stereo pan: bit0=L, bit1=R     */\n} OPL_CH;",
-    )
-    patch_replace(
-        fmopl_h,
-        "YM3812UpdateStereo(",
-        "void YM3812UpdateOne(FM_OPL *OPL, int16_t *buffer, int length);",
-        "void YM3812UpdateOne(FM_OPL *OPL, int16_t *buffer, int length);\n"
-        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode, uint8_t conn4op);",
-    )
-    patch_replace(
-        fmopl_c,
-        "SIN_ENT*8 *sizeof(int32_t *)",
-        "\tif( (SIN_TABLE = malloc(SIN_ENT*4 *sizeof(int32_t *))) == NULL)",
-        "\tif( (SIN_TABLE = malloc(SIN_ENT*8 *sizeof(int32_t *))) == NULL)",
-    )
-    patch_replace(
-        fmopl_c,
-        "SIN_TABLE[SIN_ENT*7+s]",
-        "\t\tSIN_TABLE[SIN_ENT*3+s] = (s/(SIN_ENT/4))&1 ? &TL_TABLE[EG_ENT] : SIN_TABLE[SIN_ENT*2+s];\n\t}",
-        "\t\tSIN_TABLE[SIN_ENT*3+s] = (s/(SIN_ENT/4))&1 ? &TL_TABLE[EG_ENT] : SIN_TABLE[SIN_ENT*2+s];\n"
-        "\t\t/* YMF262 OPL3 waveforms 4..7 */\n"
-        "\t\tSIN_TABLE[SIN_ENT*4+s] = s<(SIN_ENT/2) ? SIN_TABLE[(s*2) % SIN_ENT] : &TL_TABLE[EG_ENT];\n"
-        "\t\tSIN_TABLE[SIN_ENT*5+s] = s<(SIN_ENT/2) ? SIN_TABLE[(s*2) % (SIN_ENT/2)] : &TL_TABLE[EG_ENT];\n"
-        "\t\tSIN_TABLE[SIN_ENT*6+s] = s<(SIN_ENT/2) ? &TL_TABLE[0] : &TL_TABLE[TL_MAX];\n"
-        "\t\tSIN_TABLE[SIN_ENT*7+s] = s<(SIN_ENT/2) ? &TL_TABLE[(s * (EG_ENT-1)) / (SIN_ENT/2)] : &TL_TABLE[TL_MAX + ((SIN_ENT - 1 - s) * (EG_ENT-1)) / (SIN_ENT/2)];\n"
-        "\t}",
-    )
-    patch_replace(
-        fmopl_c,
-        "CH->pan = (v >> 4) & 0x03;",
-        "\t\tCH->FB   = feedback ? (8+1) - feedback : 0;\n"
-        "\t\tCH->CON = v&1;\n"
-        "\t\tset_algorithm(CH);",
-        "\t\tCH->FB   = feedback ? (8+1) - feedback : 0;\n"
-        "\t\tCH->CON = v&1;\n"
-        "\t\tCH->pan = (v >> 4) & 0x03;\n"
-        "\t\tset_algorithm(CH);",
-    )
-    patch_replace(
-        fmopl_c,
-        "SIN_TABLE[(v&0x07)*SIN_ENT]",
-        "\t\tif(OPL->wavesel)\n"
-        "\t\t{\n"
-        "\t\t\t/* LOG(LOG_INF,(\"OPL SLOT %d wave select %d\\n\",slot,v&3)); */\n"
-        "\t\t\tCH->SLOT[slot&1].wavetable = &SIN_TABLE[(v&0x03)*SIN_ENT];\n"
-        "\t\t}",
-        "\t\tCH->SLOT[slot&1].wavetable = &SIN_TABLE[(v&0x07)*SIN_ENT];",
-    )
-    patch_replace(
-        fmopl_c,
-        "CH->pan = 0x03;",
-        "\t\tOPL_CH *CH = &OPL->P_CH[c];\n"
-        "\t\t/* OPL->P_CH[c].PAN = OPN_CENTER; */",
-        "\t\tOPL_CH *CH = &OPL->P_CH[c];\n"
-        "\t\tCH->pan = 0x03;",
-    )
-    patch_replace(
-        fmopl_c,
-        "void YM3812UpdateStereo(",
-        "/* ---------- reset one of chip ---------- */",
-        "static inline int32_t OPL_CALC_CH4(OPL_CH *CH_A, OPL_CH *CH_B)\n"
-        "{\n"
-        "\tint32_t op0 = 0, op1 = 0, op2 = 0, op3 = 0;\n"
-        "\tuint32_t env;\n"
-        "\tOPL_SLOT *s0 = &CH_A->SLOT[SLOT1];\n"
-        "\tOPL_SLOT *s1 = &CH_A->SLOT[SLOT2];\n"
-        "\tOPL_SLOT *s2 = &CH_B->SLOT[SLOT1];\n"
-        "\tOPL_SLOT *s3 = &CH_B->SLOT[SLOT2];\n"
-        "\tint alg = ((CH_A->CON & 1) << 1) | (CH_B->CON & 1);\n"
-        "\tenv = OPL_CALC_SLOT(s0);\n"
-        "\tif (env < EG_ENT - 1) {\n"
-        "\t\ts0->Cnt += s0->vib ? (s0->Incr * vib / VIB_RATE) : s0->Incr;\n"
-        "\t\tif (CH_A->FB) {\n"
-        "\t\t\tint fb = (CH_A->op1_out[0] + CH_A->op1_out[1]) >> CH_A->FB;\n"
-        "\t\t\tCH_A->op1_out[1] = CH_A->op1_out[0];\n"
-        "\t\t\top0 = CH_A->op1_out[0] = OP_OUT(s0, env, fb);\n"
-        "\t\t} else {\n"
-        "\t\t\top0 = OP_OUT(s0, env, 0);\n"
-        "\t\t}\n"
-        "\t} else {\n"
-        "\t\tCH_A->op1_out[1] = CH_A->op1_out[0];\n"
-        "\t\tCH_A->op1_out[0] = 0;\n"
-        "\t}\n"
-        "\tenv = OPL_CALC_SLOT(s1);\n"
-        "\tif (env < EG_ENT - 1) {\n"
-        "\t\ts1->Cnt += s1->vib ? (s1->Incr * vib / VIB_RATE) : s1->Incr;\n"
-        "\t\top1 = OP_OUT(s1, env, (alg == 0 || alg == 1) ? op0 : 0);\n"
-        "\t}\n"
-        "\tenv = OPL_CALC_SLOT(s2);\n"
-        "\tif (env < EG_ENT - 1) {\n"
-        "\t\ts2->Cnt += s2->vib ? (s2->Incr * vib / VIB_RATE) : s2->Incr;\n"
-        "\t\top2 = OP_OUT(s2, env, (alg == 0 || alg == 2 || alg == 3) ? op1 : 0);\n"
-        "\t}\n"
-        "\tenv = OPL_CALC_SLOT(s3);\n"
-        "\tif (env < EG_ENT - 1) {\n"
-        "\t\ts3->Cnt += s3->vib ? (s3->Incr * vib / VIB_RATE) : s3->Incr;\n"
-        "\t\top3 = OP_OUT(s3, env, (alg == 3) ? 0 : op2);\n"
-        "\t}\n"
-        "\tswitch (alg) {\n"
-        "\tcase 0: return op3;\n"
-        "\tcase 1: return op1 + op3;\n"
-        "\tcase 2: return op0 + op3;\n"
-        "\tdefault: return op0 + op2 + op3;\n"
-        "\t}\n"
-        "}\n\n"
-        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode, uint8_t conn4op)\n"
-        "{\n"
-        "\tint i;\n"
-        "\tuint32_t amsCnt = OPL->amsCnt;\n"
-        "\tuint32_t vibCnt = OPL->vibCnt;\n"
-        "\tuint8_t rhythm = OPL->rhythm & 0x20;\n"
-        "\tint n_fm = rhythm ? 6 : 9;\n"
-        "\tif ((void *)OPL != cur_chip) {\n"
-        "\t\tcur_chip = (void *)OPL;\n"
-        "\t\tS_CH = OPL->P_CH;\n"
-        "\t\tE_CH = &S_CH[9];\n"
-        "\t\tSLOT7_1 = &S_CH[7].SLOT[SLOT1];\n"
-        "\t\tSLOT7_2 = &S_CH[7].SLOT[SLOT2];\n"
-        "\t\tSLOT8_1 = &S_CH[8].SLOT[SLOT1];\n"
-        "\t\tSLOT8_2 = &S_CH[8].SLOT[SLOT2];\n"
-        "\t\tamsIncr = OPL->amsIncr;\n"
-        "\t\tvibIncr = OPL->vibIncr;\n"
-        "\t\tams_table = OPL->ams_table;\n"
-        "\t\tvib_table = OPL->vib_table;\n"
-        "\t}\n"
-        "\tfor (i = 0; i < length; i++) {\n"
-        "\t\tint32_t out_l = 0, out_r = 0;\n"
-        "\t\tams = ams_table[(amsCnt += amsIncr) >> AMS_SHIFT];\n"
-        "\t\tvib = vib_table[(vibCnt += vibIncr) >> VIB_SHIFT];\n"
-        "\t\tfor (int c = 0; c < n_fm; c++) {\n"
-        "\t\t\tOPL_CH *CH = &S_CH[c];\n"
-        "\t\t\tif (opl3_mode && c >= 3 && c <= 5 && (conn4op & (1U << (c - 3)))) { continue; }\n"
-        "\t\t\tint32_t ch_out;\n"
-        "\t\t\tif (opl3_mode && c < 3 && (conn4op & (1U << c))) {\n"
-        "\t\t\t\tch_out = OPL_CALC_CH4(CH, &S_CH[c + 3]);\n"
-        "\t\t\t} else {\n"
-        "\t\t\t\toutd[0] = 0;\n"
-        "\t\t\t\tOPL_CALC_CH(CH);\n"
-        "\t\t\t\tch_out = outd[0];\n"
-        "\t\t\t}\n"
-        "\t\t\tif (!opl3_mode || (CH->pan & 1)) { out_l += ch_out; }\n"
-        "\t\t\tif (!opl3_mode || (CH->pan & 2)) { out_r += ch_out; }\n"
-        "\t\t}\n"
-        "\t\tif (rhythm) {\n"
-        "\t\t\toutd[0] = 0;\n"
-        "\t\t\tOPL_CALC_RH(S_CH);\n"
-        "\t\t\tout_l += outd[0];\n"
-        "\t\t\tout_r += outd[0];\n"
-        "\t\t}\n"
-        "\t\tbuffer_lr[i * 2 + 0] = (int16_t)(Limit(out_l, OPL_MAXOUT, OPL_MINOUT) >> OPL_OUTSB);\n"
-        "\t\tbuffer_lr[i * 2 + 1] = (int16_t)(Limit(out_r, OPL_MAXOUT, OPL_MINOUT) >> OPL_OUTSB);\n"
-        "\t}\n"
-        "\tOPL->amsCnt = amsCnt;\n"
-        "\tOPL->vibCnt = vibCnt;\n"
-        "}\n\n"
-        "/* ---------- reset one of chip ---------- */",
-    )
-
-    adlib_c = qemu_dir / "hw" / "audio" / "adlib.c"
-    patch_replace(
-        adlib_c,
-        "#define SHIFT 2",
-        "#define SHIFT 1",
-        "#define SHIFT 2",
-    )
-    patch_replace(
-        adlib_c,
-        "FM_OPL *opl[2];",
-        "    int16_t *mixbuf;\n"
-        "    SWVoiceOut *voice;\n"
-        "    int left, pos, samples;\n"
-        "    FM_OPL *opl;\n"
-        "    PortioList port_list;\n};",
-        "    int16_t *mixbuf;\n"
-        "    int16_t *mixbuf2;\n"
-        "    SWVoiceOut *voice;\n"
-        "    int left, pos, samples;\n"
-        "    FM_OPL *opl[2];\n"
-        "    uint8_t bank_addr[2];\n"
-        "    uint8_t conn4op;\n"
-        "    bool opl3_mode;\n"
-        "    PortioList port_list;\n"
-        "};\n\n"
-        "static uint32_t opl3_sb_gain_l = 65536;\n"
-        "static uint32_t opl3_sb_gain_r = 65536;\n"
-        "void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r);\n"
-        "void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r)\n"
-        "{\n"
-        "    opl3_sb_gain_l = gain_l;\n"
-        "    opl3_sb_gain_r = gain_r;\n"
-        "}",
-    )
-    patch_replace(
-        adlib_c,
-        "OPLTimerOver (s->opl[0], n);",
-        "    OPLTimerOver (s->opl, n);",
-        "    OPLTimerOver (s->opl[0], n);",
-    )
-    patch_replace(
-        adlib_c,
-        "int bank = (nport & 2) ? 1 : 0;",
-        "static void adlib_write(void *opaque, uint32_t nport, uint32_t val)\n"
-        "{\n"
-        "    AdlibState *s = opaque;\n"
-        "    int a = nport & 3;\n\n"
-        "    s->active = 1;\n"
-        "    audio_be_set_active_out(s->audio_be, s->voice, 1);\n\n"
-        "    adlib_kill_timers (s);\n\n"
-        "    OPLWrite (s->opl, a, val);\n"
-        "}\n\n"
-        "static uint32_t adlib_read(void *opaque, uint32_t nport)\n"
-        "{\n"
-        "    AdlibState *s = opaque;\n"
-        "    int a = nport & 3;\n\n"
-        "    adlib_kill_timers (s);\n"
-        "    return OPLRead (s->opl, a);\n"
-        "}",
-        "static void adlib_write(void *opaque, uint32_t nport, uint32_t val)\n"
-        "{\n"
-        "    AdlibState *s = opaque;\n"
-        "    int bank = (nport & 2) ? 1 : 0;\n"
-        "    int a = nport & 1;\n\n"
-        "    s->active = 1;\n"
-        "    audio_be_set_active_out(s->audio_be, s->voice, 1);\n\n"
-        "    adlib_kill_timers (s);\n\n"
-        "    if (bank == 1) {\n"
-        "        if (a == 0) {\n"
-        "            s->bank_addr[1] = (uint8_t)val;\n"
-        "            OPLWrite(s->opl[1], 0, val);\n"
-        "        } else if (s->bank_addr[1] == 0x05) {\n"
-        "            s->opl3_mode = (val & 1) != 0;\n"
-        "        } else if (s->bank_addr[1] == 0x04) {\n"
-        "            s->conn4op = (uint8_t)(val & 0x3F);\n"
+        "    case 1: {\n"
+        "        uint8_t t1_is_audio = 0;\n"
+        "        uint32_t t1_lba = 0;\n"
+        "        bdrv_cue_find_track(blk_bs(s->blk), 0, NULL, &t1_is_audio, &t1_lba);\n"
+        "        memset(buf, 0, 12);\n"
+        "        buf[1] = 0x0a; buf[2] = 0x01; buf[3] = 0x01;\n"
+        "        buf[5] = t1_is_audio ? 0x10 : 0x14; buf[6] = 0x01;\n"
+        "        if (msf) {\n"
+        "            uint32_t t = t1_lba + 150U;\n"
+        "            buf[9] = (uint8_t)((t / 75U) / 60U); buf[10] = (uint8_t)((t / 75U) % 60U); buf[11] = (uint8_t)(t % 75U);\n"
         "        } else {\n"
-        "            uint8_t reg = s->bank_addr[1];\n"
-        "            OPLWrite(s->opl[1], 1, val);\n"
-        "            if (s->opl3_mode && ((reg >= 0xA0 && reg <= 0xA2) || (reg >= 0xB0 && reg <= 0xB2))) {\n"
-        "                int ch = reg & 0x03;\n"
-        "                if ((s->conn4op >> 3) & (1U << ch)) {\n"
-        "                    OPLWrite(s->opl[1], 0, reg + 3);\n"
-        "                    OPLWrite(s->opl[1], 1, val);\n"
-        "                    OPLWrite(s->opl[1], 0, reg);\n"
-        "                }\n"
-        "            }\n"
+        "            stl_be_p(buf + 8, t1_lba);\n"
         "        }\n"
+        "        ide_atapi_cmd_reply(s, 12, max_len);\n"
+        "        break;\n"
+        "    }",
+    )
+    pcspk_c = qemu_dir / "hw" / "audio" / "pcspk.c"
+    patch_replace(
+        pcspk_c,
+        "mister_pcspk_set_sb_vol",
+        "#include \"hw/audio/pcspk.h\"",
+        "#include \"qemu/timer.h\"\n#include \"hw/audio/pcspk.h\"\n\n"
+        "static uint32_t pcspk_sb_gain = 65536U;\n"
+        "void mister_pcspk_set_sb_vol(uint32_t gain);\n"
+        "void mister_pcspk_set_sb_vol(uint32_t gain) { pcspk_sb_gain = (gain > 65536U) ? 65536U : gain; }",
+    )
+    patch_replace(
+        pcspk_c,
+        "if (pcspk_sb_gain < 65536U)",
+        "    while (free > 0) {\n"
+        "        n = MIN(s->samples - s->play_pos, (unsigned int)free);\n"
+        "        n = audio_be_write(s->audio_be, s->voice, &s->sample_buf[s->play_pos], n);\n"
+        "        if (!n)\n"
+        "            break;\n"
+        "        s->play_pos = (s->play_pos + n) % s->samples;\n"
+        "        free -= n;\n"
+        "    }",
+        "    while (free > 0) {\n"
+        "        uint8_t tmp[256];\n"
+        "        n = MIN(s->samples - s->play_pos, (unsigned int)free);\n"
+        "        if (pcspk_sb_gain < 65536U) {\n"
+        "            n = MIN(n, (unsigned int)sizeof(tmp));\n"
+        "            for (unsigned int i = 0; i < n; i++) {\n"
+        "                int32_t v = (int32_t)s->sample_buf[s->play_pos + i] - 128;\n"
+        "                tmp[i] = (uint8_t)((((v * (int32_t)pcspk_sb_gain) >> 16) + 128) & 0xFF);\n"
+        "            }\n"
+        "            n = audio_be_write(s->audio_be, s->voice, tmp, n);\n"
+        "        } else {\n"
+        "            n = audio_be_write(s->audio_be, s->voice, &s->sample_buf[s->play_pos], n);\n"
+        "        }\n"
+        "        if (!n)\n"
+        "            break;\n"
+        "        s->play_pos = (s->play_pos + n) % s->samples;\n"
+        "        free -= n;\n"
+        "    }",
+    )
+    patch_replace(
+        pcspk_c,
+        "uint64_t pit_ticks = muldiv64(",
+        "    s->dummy_refresh_clock ^= (1 << 4);\n\n"
+        "    val = ch.gate | (s->data_on << 1) | s->dummy_refresh_clock |\n"
+        "       (ch.out << 5);",
+        "    uint64_t pit_ticks = muldiv64(qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), PIT_FREQ, NANOSECONDS_PER_SECOND);\n"
+        "    uint8_t refresh = (uint8_t)(((pit_ticks / 18ULL) & 1ULL) << 4);\n"
+        "    s->dummy_refresh_clock = refresh;\n\n"
+        "    val = ch.gate | (s->data_on << 1) | refresh |\n"
+        "       (ch.out << 5);",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "timer" / "i8254.c",
+        "if (!s->gate && (s->mode == 0",
+        "    d = muldiv64(qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - s->count_load_time, PIT_FREQ,\n"
+        "                 NANOSECONDS_PER_SECOND);",
+        "    if (!s->gate && (s->mode == 0 || s->mode == 2 || s->mode == 3 || s->mode == 4)) {\n"
+        "        d = 0;\n"
         "    } else {\n"
-        "        if (a == 0) {\n"
-        "            s->bank_addr[0] = (uint8_t)val;\n"
-        "            OPLWrite(s->opl[0], 0, val);\n"
-        "        } else {\n"
-        "            uint8_t reg = s->bank_addr[0];\n"
-        "            OPLWrite(s->opl[0], 1, val);\n"
-        "            if (s->opl3_mode && ((reg >= 0xA0 && reg <= 0xA2) || (reg >= 0xB0 && reg <= 0xB2))) {\n"
-        "                int ch = reg & 0x03;\n"
-        "                if (s->conn4op & (1U << ch)) {\n"
-        "                    OPLWrite(s->opl[0], 0, reg + 3);\n"
-        "                    OPLWrite(s->opl[0], 1, val);\n"
-        "                    OPLWrite(s->opl[0], 0, reg);\n"
+        "        d = muldiv64(qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - s->count_load_time, PIT_FREQ,\n"
+        "                     NANOSECONDS_PER_SECOND);\n"
+        "    }",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "timer" / "i8254_common.c",
+        "if (!s->gate) {",
+        "int pit_get_out(PITChannelState *s, int64_t current_time)\n{\n    uint64_t d;\n    int out;",
+        "int pit_get_out(PITChannelState *s, int64_t current_time)\n{\n    uint64_t d;\n    int out;\n\n"
+        "    if (!s->gate) {\n"
+        "        if (s->mode == 2 || s->mode == 3 || s->mode == 6 || s->mode == 7) return 1;\n"
+        "        if (s->mode == 0 || s->mode == 4) return 0;\n"
+        "    }",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "rtc" / "mc146818rtc.c",
+        "if (!(s->cmos_data[RTC_REG_B] & REG_B_PIE)) {",
+        "        case RTC_REG_C:\n"
+        "            ret = s->cmos_data[s->cmos_index];\n"
+        "            qemu_irq_lower(s->irq);",
+        "        case RTC_REG_C:\n"
+        "            ret = s->cmos_data[s->cmos_index];\n"
+        "            if (!(s->cmos_data[RTC_REG_B] & REG_B_PIE)) {\n"
+        "                int rs = s->cmos_data[RTC_REG_A] & 0x0f;\n"
+        "                if (rs != 0) {\n"
+        "                    int pc = (rs <= 2) ? (rs + 7) : rs;\n"
+        "                    int64_t pns = muldiv64(1ULL << (pc - 1), NANOSECONDS_PER_SECOND, 32768);\n"
+        "                    int64_t now = qemu_clock_get_ns(rtc_clock);\n"
+        "                    if (s->next_periodic_time == 0 || now >= s->next_periodic_time) {\n"
+        "                        ret |= REG_C_PF;\n"
+        "                        s->next_periodic_time = now + pns;\n"
+        "                    }\n"
         "                }\n"
         "            }\n"
-        "        }\n"
-        "    }\n"
-        "}\n\n"
-        "static uint32_t adlib_read(void *opaque, uint32_t nport)\n"
-        "{\n"
-        "    AdlibState *s = opaque;\n"
-        "    int a = nport & 1;\n\n"
-        "    adlib_kill_timers (s);\n"
-        "    return OPLRead(s->opl[0], a);\n"
-        "}",
+        "            qemu_irq_lower(s->irq);",
     )
-    patch_replace(
-        adlib_c,
-        "YM3812UpdateStereo (s->opl[1],",
-        "    YM3812UpdateOne (s->opl, s->mixbuf + s->pos, samples);",
-        "    YM3812UpdateStereo (s->opl[0], s->mixbuf + (s->pos * 2), samples, s->opl3_mode, s->conn4op & 0x07);\n"
-        "    if (s->opl[1] && s->mixbuf2) {\n"
-        "        YM3812UpdateStereo (s->opl[1], s->mixbuf2, samples, s->opl3_mode, (s->conn4op >> 3) & 0x07);\n"
-        "        for (int i = 0; i < samples * 2; i++) {\n"
-        "            int32_t sum = (int32_t)s->mixbuf[s->pos * 2 + i] + (int32_t)s->mixbuf2[i];\n"
-        "            uint32_t g = (i & 1) ? opl3_sb_gain_r : opl3_sb_gain_l;\n"
-        "            if (g < 65536U) { sum = (int32_t)(((int64_t)sum * (int64_t)g) >> 16); }\n"
-        "            if (sum > 32767) sum = 32767;\n"
-        "            else if (sum < -32768) sum = -32768;\n"
-        "            s->mixbuf[s->pos * 2 + i] = (int16_t)sum;\n"
-        "        }\n"
-        "    }",
-    )
-    patch_replace(
-        adlib_c,
-        "OPLDestroy (s->opl[i]);",
-        "    if (s->opl) {\n"
-        "        OPLDestroy (s->opl);\n"
-        "        s->opl = NULL;\n"
-        "    }\n\n"
-        "    g_free(s->mixbuf);",
-        "    for (int i = 0; i < 2; i++) {\n"
-        "        if (s->opl[i]) {\n"
-        "            OPLDestroy (s->opl[i]);\n"
-        "            s->opl[i] = NULL;\n"
-        "        }\n"
-        "    }\n\n"
-        "    g_free(s->mixbuf);\n"
-        "    g_free(s->mixbuf2);",
-    )
-    patch_replace(
-        adlib_c,
-        "s->opl[1] = OPLCreate (3579545, s->freq);",
-        "    s->opl = OPLCreate (3579545, s->freq);\n"
-        "    if (!s->opl) {\n"
-        "        error_setg (errp, \"OPLCreate %d failed\", s->freq);\n"
-        "        return;\n"
-        "    }\n"
-        "    else {\n"
-        "        OPLSetTimerHandler(s->opl, timer_handler, s);\n"
-        "        s->enabled = 1;\n"
-        "    }",
-        "    s->opl[0] = OPLCreate (3579545, s->freq);\n"
-        "    s->opl[1] = OPLCreate (3579545, s->freq);\n"
-        "    if (!s->opl[0] || !s->opl[1]) {\n"
-        "        Adlib_fini(s);\n"
-        "        error_setg (errp, \"OPLCreate %d failed\", s->freq);\n"
-        "        return;\n"
-        "    }\n"
-        "    OPLSetTimerHandler(s->opl[0], timer_handler, s);\n"
-        "    s->enabled = 1;",
-    )
-    patch_replace(
-        adlib_c,
-        "s->mixbuf2 = g_malloc0 (s->samples << SHIFT);",
-        "    s->mixbuf = g_malloc0 (s->samples << SHIFT);",
-        "    s->mixbuf = g_malloc0 (s->samples << SHIFT);\n"
-        "    s->mixbuf2 = g_malloc0 (s->samples << SHIFT);",
-    )
-
     # 9. Patched VBE 2.0 VGABIOS ROM (4F0Ah PM stub + 28-mode cap)
     src_rom = qemu_dir / "pc-bios" / "vgabios-stdvga.bin"
     if src_rom.is_file():

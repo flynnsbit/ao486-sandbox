@@ -12,6 +12,7 @@
 #include "qemu/osdep.h"
 #include "hw/isa/isa.h"
 #include "hw/core/qdev-properties.h"
+#include "migration/vmstate.h"
 #include "qemu/timer.h"
 #include "qom/object.h"
 
@@ -22,6 +23,7 @@ struct MisterJoystickState {
     ISADevice parent_obj;
     MemoryRegion io;
     uint32_t iobase;
+    uint8_t disabled_mask; /* bit0=disable Joy1 (axes 0-1), bit1=disable Joy2 (axes 2-3) */
     uint8_t axis_pos[4];   /* [0..255], default 128 = center */
     uint8_t buttons;       /* bitmask: 1 = pressed (inverted to active-low on read) */
     int64_t expire_ns[4];  /* virtual-clock expiry timestamp per axis */
@@ -40,7 +42,8 @@ static uint64_t mister_joystick_read(void *opaque, hwaddr addr, unsigned size)
     int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
     uint8_t val = (uint8_t)((~s->buttons & 0x0F) << 4);
     for (int i = 0; i < 4; i++) {
-        if (now < s->expire_ns[i]) {
+        bool axis_dis = (i < 2) ? ((s->disabled_mask & 1) != 0) : ((s->disabled_mask & 2) != 0);
+        if (axis_dis || now < s->expire_ns[i]) {
             val |= (1U << i);
         }
     }
@@ -79,14 +82,28 @@ static void mister_joystick_realize(DeviceState *dev, Error **errp)
     isa_register_ioport(isadev, &s->io, s->iobase);
 }
 
+static const VMStateDescription vmstate_mister_joystick = {
+    .name = "mister-joystick",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT8_ARRAY(axis_pos, MisterJoystickState, 4),
+        VMSTATE_UINT8(buttons, MisterJoystickState),
+        VMSTATE_INT64_ARRAY(expire_ns, MisterJoystickState, 4),
+        VMSTATE_END_OF_LIST()
+    }
+};
+
 static const Property mister_joystick_props[] = {
     DEFINE_PROP_UINT32("iobase", MisterJoystickState, iobase, 0x201),
+    DEFINE_PROP_UINT8("disabled-mask", MisterJoystickState, disabled_mask, 0x00),
 };
 
 static void mister_joystick_class_init(ObjectClass *klass, const void *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
     dc->realize = mister_joystick_realize;
+    dc->vmsd = &vmstate_mister_joystick;
     dc->desc = "MiSTer z486/AO486 IBM PC Gameport Joystick (0x201)";
     device_class_set_props(dc, mister_joystick_props);
 }
