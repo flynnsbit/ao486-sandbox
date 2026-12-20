@@ -22,6 +22,8 @@
 #include "qemu/error-report.h"
 #include "qapi/error.h"
 #include "qapi/qapi-commands-block.h"
+#include "qobject/qdict.h"
+#include "qobject/qjson.h"
 #include "system/block-backend.h"
 #include "hw/ide/ide-bus.h"
 #include "ide-internal.h"
@@ -264,9 +266,28 @@ static void mister_imgset_bh(void *opaque)
         ? BLOCKDEV_CHANGE_READ_ONLY_MODE_READ_ONLY
         : BLOCKDEV_CHANGE_READ_ONLY_MODE_RETAIN;
 
-    qmp_blockdev_change_medium(qemu_dev, NULL, resolved, fmt,
-                               true, /*force=*/true,
-                               true, ro_mode, &err);
+    /* Disable POSIX byte-range file locking so SMB/NFS mounts on macOS/Linux
+     * (which reject fcntl F_SETLK with ENOTSUP) mount CD/floppy images cleanly. */
+    {
+        QDict *file_opts = qdict_new();
+        qdict_put_str(file_opts, "driver", "file");
+        qdict_put_str(file_opts, "filename", resolved);
+        qdict_put_str(file_opts, "locking", "off");
+
+        QDict *top_opts = qdict_new();
+        qdict_put_str(top_opts, "driver", fmt);
+        qdict_put_obj(top_opts, "file", QOBJECT(file_opts));
+
+        GString *json_body = qobject_to_json(QOBJECT(top_opts));
+        qobject_unref(top_opts);
+        char *json_uri = g_strdup_printf("json:%s", json_body->str);
+        g_string_free(json_body, true);
+
+        qmp_blockdev_change_medium(qemu_dev, NULL, json_uri, NULL,
+                                   true, /*force=*/true,
+                                   true, ro_mode, &err);
+        g_free(json_uri);
+    }
     if (err) {
         const char *emsg = error_get_pretty(err);
         mister_log_event(mister_dev, req->req_path, resolved, fmt, "error", emsg);
