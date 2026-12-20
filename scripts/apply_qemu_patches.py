@@ -169,7 +169,7 @@ def main() -> int:
         return 1
 
     # 1. Copy standalone C drivers
-    for rel in ("block/cue.c", "hw/ide/mister_imgset.c"):
+    for rel in ("block/cue.c", "hw/ide/mister_imgset.c", "hw/display/s3_vga.c"):
         src = repo_root / "qemu-src" / rel
         dst = qemu_dir / rel
         shutil.copy2(src, dst)
@@ -189,6 +189,14 @@ def main() -> int:
         "mister_imgset.c",
         "system_ss.add(when: 'CONFIG_IDE_CORE', if_true: files('core.c', 'atapi.c'))",
         "system_ss.add(when: 'CONFIG_IDE_CORE', if_true: files('core.c', 'atapi.c', 'mister_imgset.c'))",
+    )
+
+    # 3b. hw/display/meson.build (S3 Vision864 / Trio64 SVGA + 8514/A 2D accelerator)
+    patch_replace(
+        qemu_dir / "hw" / "display" / "meson.build",
+        "s3_vga.c",
+        "system_ss.add(when: 'CONFIG_VGA_PCI', if_true: files('vga-pci.c'))",
+        "system_ss.add(when: 'CONFIG_VGA_PCI', if_true: files('vga-pci.c', 's3_vga.c'))",
     )
 
     # 4. hw/ide/core.c (extern decls + 0xFA command table + ide_is_pio_out)

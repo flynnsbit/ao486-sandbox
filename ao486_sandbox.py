@@ -474,6 +474,16 @@ class QmpVm:
             if f.exists():
                 f.unlink()
 
+        # Detect VPC VHD footer vs raw disk image
+        backing_fmt = "raw"
+        try:
+            with open(self.vhd_path, "rb") as _vf:
+                _vf.seek(-512, os.SEEK_END)
+                if _vf.read(8) == b"conectix":
+                    backing_fmt = "vpc"
+        except OSError:
+            pass
+
         subprocess.check_call(
             [
                 str(QEMU_IMG),
@@ -484,7 +494,7 @@ class QmpVm:
                 "-b",
                 str(self.vhd_path),
                 "-F",
-                "raw",
+                backing_fmt,
                 str(self.overlay_path),
             ]
         )
@@ -503,7 +513,7 @@ class QmpVm:
             "-m",
             str(self.ram_mb),
             "-drive",
-            f"file={self.overlay_path},format=qcow2,if=ide,index=0,media=disk",
+            f"file={self.overlay_path},format=qcow2,if=ide,index=0,media=disk,backing.file.locking=off",
             "-drive",
             "if=ide,index=2,media=cdrom",
             "-drive",
@@ -512,11 +522,17 @@ class QmpVm:
             "if=floppy,index=1",
             "-parallel",
             "none",
-            "-vga",
-            self.vga,
         ]
-        if self.vga.startswith("std") and VGABIOS_ROM.is_file():
-            cmd += ["-global", f"VGA.romfile={VGABIOS_ROM}"]
+        if self.vga in ("s3", "s3-vision864", "s3-trio64"):
+            s3_dev = "s3-vision864" if self.vga in ("s3", "s3-vision864") else "s3-trio64"
+            cmd += ["-L", str(SANDBOX_ROOT / "roms")]
+            if pathlib.Path("/opt/homebrew/share/qemu").is_dir():
+                cmd += ["-L", "/opt/homebrew/share/qemu"]
+            cmd += ["-vga", "none", "-device", s3_dev]
+        else:
+            cmd += ["-vga", self.vga]
+            if self.vga.startswith("std") and VGABIOS_ROM.is_file():
+                cmd += ["-global", f"VGA.romfile={VGABIOS_ROM}"]
         if self.icount is not None:
             cmd += ["-icount", f"shift={self.icount}"]
         if self.interactive:
@@ -528,7 +544,7 @@ class QmpVm:
                 "-device",
                 "adlib,audiodev=snd0",
                 "-display",
-                "cocoa",
+                "cocoa,zoom-to-fit=on",
             ]
             self.proc = subprocess.Popen(cmd, env=env)
             return

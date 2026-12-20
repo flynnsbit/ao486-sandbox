@@ -19,6 +19,9 @@ build/
 *.jsonl
 *.log
 
+# Copyrighted third-party S3 VBIOS ROMs (supplied locally from PCem-ROMs)
+roms/s3-*.rom
+
 # Python / macOS
 __pycache__/
 *.pyc
