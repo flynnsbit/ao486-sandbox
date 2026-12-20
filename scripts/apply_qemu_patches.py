@@ -726,6 +726,31 @@ def main() -> int:
         "        break;",
     )
 
+    patch_replace(
+        qemu_dir / "hw" / "display" / "vga.c",
+        "if (depth == 0 && shift_control == 0)",
+        "    if (shift_control == 0) {\n"
+        "        full_update |= update_palette16(s);\n"
+        "        if (sr(s, VGA_SEQ_CLOCK_MODE) & 8) {\n"
+        "            disp_width <<= 1;\n"
+        "            v = VGA_DRAW_LINE4D2;\n"
+        "        } else {\n"
+        "            v = VGA_DRAW_LINE4;\n"
+        "        }\n"
+        "        bits = 4;\n\n"
+        "    } else if (shift_control == 1) {",
+        "    if (depth == 0 && shift_control == 0) {\n"
+        "        full_update |= update_palette16(s);\n"
+        "        if (sr(s, VGA_SEQ_CLOCK_MODE) & 8) {\n"
+        "            disp_width <<= 1;\n"
+        "            v = VGA_DRAW_LINE4D2;\n"
+        "        } else {\n"
+        "            v = VGA_DRAW_LINE4;\n"
+        "        }\n"
+        "        bits = 4;\n\n"
+        "    } else if (depth == 0 && shift_control == 1) {",
+    )
+
     # 9. Patched VBE 2.0 VGABIOS ROM (4F0Ah PM stub + 28-mode cap)
     src_rom = qemu_dir / "pc-bios" / "vgabios-stdvga.bin"
     if src_rom.is_file():

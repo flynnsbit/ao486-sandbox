@@ -86,7 +86,7 @@ struct S3VGAState {
     uint8_t  cr_lock1;     /* CR38: 0x48 unlocks CR31..CR3F */
     uint8_t  cr_lock2;     /* CR39: 0xA0/0xA5 unlocks CR40..CR6F */
     uint8_t  cr_ext[64];   /* index 0 = CR30 .. 63 = CR6F */
-    uint8_t  s3_bank;      /* 6-bit 64KB bank number */
+    uint8_t  s3_bank;      /* 7-bit 64KB bank number (CR6A[6:0], up to 8MB probe) */
     uint8_t  start_hi;     /* CR31[5:4] / CR51[1:0] / CR69[3:0] */
     uint8_t  offset_hi;    /* CR51[5:4] */
 
@@ -121,10 +121,13 @@ struct S3VGAState {
     MemoryRegion io_4ae8;
     MemoryRegion io_8514[18];
 
-    /* Optional dynamic LFB alias if CR59/CR5A moves outside PCI BAR0 */
+    /* Optional dynamic LFB + New MMIO aliases if CR59/CR5A moves outside PCI BAR0 */
     MemoryRegion custom_lfb;
     bool         custom_lfb_mapped;
     hwaddr       custom_lfb_addr;
+    MemoryRegion custom_new_mmio;
+    bool         custom_new_mmio_mapped;
+    hwaddr       custom_new_mmio_addr;
 };
 
 static inline bool s3_u1(const S3VGAState *s)
@@ -142,17 +145,9 @@ static inline bool s3_mmio_en(const S3VGAState *s)
     return (s->cr_ext[0x53 - 0x30] & 0x10) != 0;
 }
 
-static inline bool s3_svga_active(const S3VGAState *s)
+static inline bool s3_new_mmio_en(const S3VGAState *s)
 {
-    /* Text mode (GR06 bit 0 == 0) is always standard VGA text */
-    if (!(s->vga.gr[VGA_GFX_MISC] & 0x01)) {
-        return false;
-    }
-    uint8_t cr31 = s->cr_ext[0x31 - 0x30];
-    uint8_t cr67 = s->cr_ext[0x67 - 0x30];
-    return (cr31 & 0x09) != 0 ||
-           (s->acc.advfunc_cntl & 0x01) != 0 ||
-           (cr67 & 0xF0) != 0;
+    return (s->cr_ext[0x53 - 0x30] & 0x08) != 0;
 }
 
 /* Color depth: 0=8bpp, 1=15bpp, 2=16bpp, 3=32bpp */
@@ -168,7 +163,7 @@ static inline int s3_color_depth_code(const S3VGAState *s)
     if (mode == 0x05 || ((cr50 >> 4) & 3) == 1) {
         return 2; /* 16bpp */
     }
-    if (mode == 0x0D || ((cr50 >> 4) & 3) == 2 || ((cr50 >> 4) & 3) == 3) {
+    if (mode == 0x07 || mode == 0x0D || ((cr50 >> 4) & 3) == 2 || ((cr50 >> 4) & 3) == 3) {
         return 3; /* 32bpp */
     }
     /* Vision864 SDAC command register fallback */
@@ -185,6 +180,40 @@ static inline int s3_color_depth_code(const S3VGAState *s)
         }
     }
     return 0; /* 8bpp */
+}
+
+static inline bool s3_svga_active(const S3VGAState *s)
+{
+    const VGACommonState *v = &s->vga;
+    /* Text mode (GR06 bit 0 == 0) is always standard VGA text */
+    if (!(v->gr[VGA_GFX_MISC] & 0x01)) {
+        return false;
+    }
+    uint8_t cr31 = s->cr_ext[0x31 - 0x30];
+    uint8_t cr53 = s->cr_ext[0x53 - 0x30];
+    uint8_t cr58 = s->cr_ext[0x58 - 0x30];
+    uint8_t cr5d = s->cr_ext[0x5D - 0x30];
+    uint8_t cr5e = s->cr_ext[0x5E - 0x30];
+    int depth = s3_color_depth_code(s);
+
+    /* Match z486_MiSTer/src/soc/vga.v s3_svga_active:
+     * Require Enhanced Mode Mapping (CR31[3]), LFB (CR58[4]), MMIO (CR53[4]),
+     * AdvFunc (4AE8[0]), or hi-color/true-color depth, AND SVGA geometry
+     * (so standard VGA Mode 13h 320x200 and Mode 12h 4bpp stay standard VGA). */
+    bool enh = (cr31 & 0x08) != 0 ||
+               (cr58 & 0x10) != 0 ||
+               (cr53 & 0x10) != 0 ||
+               (s->acc.advfunc_cntl & 0x01) != 0 ||
+               depth != 0;
+    if (!enh) {
+        return false;
+    }
+    int hde = v->cr[VGA_CRTC_H_DISP] | ((cr5d & 0x02) << 7);
+    int vde = v->cr[VGA_CRTC_V_DISP_END] |
+              ((v->cr[VGA_CRTC_OVERFLOW] & 0x02) << 7) |
+              ((v->cr[VGA_CRTC_OVERFLOW] & 0x40) << 3) |
+              ((cr5e & 0x02) << 9);
+    return (hde >= 79) || (vde >= 399) || (depth != 0);
 }
 
 static inline int s3_bpp_bytes(const S3VGAState *s)
@@ -289,11 +318,14 @@ static inline uint32_t s3_apply_rop(uint8_t rop, uint32_t src, uint32_t dst)
     return src;
 }
 
-static inline uint32_t s3_depth_mask(int bpp)
+static inline uint32_t s3_depth_mask(const S3VGAState *s)
 {
-    if (bpp == 1) return 0xFF;
-    if (bpp == 2) return 0xFFFF;
-    return 0xFFFFFFFFU;
+    switch (s3_color_depth_code(s)) {
+    case 0: return 0x000000FFU;
+    case 1: return 0x00007FFFU;
+    case 2: return 0x0000FFFFU;
+    default: return 0xFFFFFFFFU;
+    }
 }
 
 static void s3_plot_pixel(S3VGAState *s, int x, int y, uint32_t cpu_px,
@@ -307,7 +339,7 @@ static void s3_plot_pixel(S3VGAState *s, int x, int y, uint32_t cpu_px,
     }
 
     int bpp = s3_bpp_bytes(s);
-    uint32_t dmask = s3_depth_mask(bpp);
+    uint32_t dmask = s3_depth_mask(s);
     uint16_t mix = use_fore ? a->foremix : a->backmix;
     uint8_t rop = mix & 0x0F;
     uint8_t src_sel = (mix >> 5) & 0x03;
@@ -327,22 +359,24 @@ static void s3_plot_pixel(S3VGAState *s, int x, int y, uint32_t cpu_px,
     }
     src &= dmask;
 
-    /* Color compare (MULT_MISC bit 8 enable) */
-    uint32_t wmask = a->writemask & dmask;
-    if (rop == 0x07 && wmask == dmask && !(a->control1 & 0x0100)) {
-        s3_vram_write_px(s, x, y, bpp, src);
-        return;
-    }
-
-    uint32_t dst = s3_vram_read_px(s, x, y, bpp) & dmask;
+    /* Source Color Compare (MULT_MISC bit 8 enable, bit 7 mode:
+     * 0 = suppress write when src == color_compare,
+     * 1 = suppress write when src != color_compare; matches z486 s3_accel.sv) */
     if (a->control1 & 0x0100) {
-        int cmp_mode = (a->control1 >> 7) & 1; /* 0: write if !=, 1: write if == */
-        bool eq = (dst == (a->color_compare & dmask));
+        int cmp_mode = (a->control1 >> 7) & 1;
+        bool eq = (src == (a->color_compare & dmask));
         if ((cmp_mode == 0 && eq) || (cmp_mode == 1 && !eq)) {
             return;
         }
     }
 
+    uint32_t wmask = a->writemask & dmask;
+    if (rop == 0x07 && wmask == dmask) {
+        s3_vram_write_px(s, x, y, bpp, src);
+        return;
+    }
+
+    uint32_t dst = s3_vram_read_px(s, x, y, bpp) & dmask;
     uint32_t res = s3_apply_rop(rop, src, dst) & dmask;
     uint32_t out = (dst & ~wmask) | (res & wmask);
     s3_vram_write_px(s, x, y, bpp, out);
@@ -363,7 +397,9 @@ static void s3_pt_emit_pixel(S3VGAState *s, uint32_t px, bool fore)
         use_fore = fore;
     }
 
-    s3_plot_pixel(s, a->pt_x, a->pt_y, px, use_fore, false, 0);
+    if ((a->pt_cmd & 0x0010) && (a->pt_cmd & 0x0001)) {
+        s3_plot_pixel(s, a->pt_x, a->pt_y, px, use_fore, false, 0);
+    }
 
     if (a->pt_xrem == 0) {
         a->pt_x = a->pt_x0;
@@ -371,6 +407,7 @@ static void s3_pt_emit_pixel(S3VGAState *s, uint32_t px, bool fore)
         a->pt_y += a->pt_ystep;
         if (a->pt_yrem == 0) {
             a->pt_active = false;
+            a->curx = a->pt_x0 & 0x0FFF;
             a->cury = a->pt_y & 0x0FFF;
         } else {
             a->pt_yrem--;
@@ -545,6 +582,7 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
     int incy = (cmd & 0x0080) ? 1 : -1;
     int w = a->map_cnt + 1;
     int h = a->mip_cnt + 1;
+    bool draw = ((cmd & 0x0010) != 0) && ((cmd & 0x0001) != 0);
     bool wait_cpu = (cmd & 0x0100) != 0;
     int mix_sel = (a->pix_cntl >> 6) & 3;
 
@@ -566,36 +604,51 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
             a->pt_ystep  = incy;
             a->pt_mono   = (mix_sel == 2);
         } else {
+            int rw = (a->map_cnt != 0 && (cmd & 0x0004)) ? a->map_cnt : w;
             int y = a->cury;
+            int last_x = a->curx;
             for (int r = 0; r < h; r++) {
                 int x = a->curx;
-                for (int c = 0; c < w; c++) {
-                    s3_plot_pixel(s, x, y, a->forecolor, true, false, 0);
+                for (int c = 0; c < rw; c++) {
+                    if (draw) {
+                        s3_plot_pixel(s, x, y, a->forecolor, true, false, 0);
+                    }
                     x += incx;
                 }
+                last_x = x;
                 y += incy;
             }
+            a->curx = last_x & 0x0FFF;
             a->cury = y & 0x0FFF;
+        }
+        break;
+
+    case 3: /* CMD_POLY (0x6000) — Polygon Fill endpoint tracking (matches z486 s3_accel.sv) */
+        if (a->cury <= (a->desty & 0x0FFF)) {
+            a->curx = a->destx & 0x0FFF;
+            a->cury = a->desty & 0x0FFF;
         }
         break;
 
     case 6: /* CMD_BITBLT (0xC000) */
     {
         int bpp = s3_bpp_bytes(s);
-        uint32_t dmask = s3_depth_mask(bpp);
+        uint32_t dmask = s3_depth_mask(s);
         int sy = a->cury;
         int dy = a->desty;
         for (int r = 0; r < h; r++) {
             int sx = a->curx;
             int dx = a->destx;
             for (int c = 0; c < w; c++) {
-                uint32_t spx = s3_vram_read_px(s, sx & 0x7FF, sy & 0x7FF, bpp) & dmask;
-                if (mix_sel == 3) {
-                    /* Screen-to-screen mono/color-expand blit (uses RD_MASK plane select) */
-                    bool fore = ((spx & (a->readmask & dmask)) != 0);
-                    s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
-                } else {
-                    s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+                if (draw) {
+                    uint32_t spx = s3_vram_read_px(s, sx & 0x7FF, sy & 0x7FF, bpp) & dmask;
+                    if (mix_sel == 3) {
+                        /* Screen-to-screen mono/color-expand blit (uses RD_MASK plane select) */
+                        bool fore = ((spx & (a->readmask & dmask)) != 0);
+                        s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
+                    } else {
+                        s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+                    }
                 }
                 sx += incx;
                 dx += incx;
@@ -603,33 +656,32 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
             sy += incy;
             dy += incy;
         }
-        a->cury  = sy & 0x0FFF;
-        a->desty = dy & 0x0FFF;
         break;
     }
 
     case 7: /* CMD_PATBLT (0xE000) */
     {
         int bpp = s3_bpp_bytes(s);
-        uint32_t dmask = s3_depth_mask(bpp);
+        uint32_t dmask = s3_depth_mask(s);
         int dy = a->desty;
         for (int r = 0; r < h; r++) {
             int dx = a->destx;
-            int py = (a->cury & ~7) | (dy & 7);
+            int py = (a->cury + (dy & 7)) & 0x7FF;
             for (int c = 0; c < w; c++) {
-                int px = (a->curx & ~7) | (dx & 7);
-                uint32_t spx = s3_vram_read_px(s, px & 0x7FF, py & 0x7FF, bpp) & dmask;
-                if (mix_sel == 3) {
-                    bool fore = ((spx & (a->readmask & dmask)) != 0);
-                    s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
-                } else {
-                    s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+                if (draw) {
+                    int px = (a->curx + (dx & 7)) & 0x7FF;
+                    uint32_t spx = s3_vram_read_px(s, px, py, bpp) & dmask;
+                    if (mix_sel == 3) {
+                        bool fore = ((spx & (a->readmask & dmask)) != 0);
+                        s3_plot_pixel(s, dx, dy, spx, fore, true, spx);
+                    } else {
+                        s3_plot_pixel(s, dx, dy, spx, true, true, spx);
+                    }
                 }
                 dx += incx;
             }
             dy += incy;
         }
-        a->desty = dy & 0x0FFF;
         break;
     }
 
@@ -670,7 +722,7 @@ static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size)
     case 0x42E8: val = 0x0000; break; /* SUBSYS_STAT */
     case 0x4AE8: val = a->advfunc_cntl; break;
     case 0x8118:
-    case 0x9AE8: val = 0x0000; break; /* GP_STAT: idle, FIFO empty */
+    case 0x9AE8: val = 0x0400; break; /* GP_STAT: AE=1 (all empty), BSY=0 (matches z486 s3_accel.sv) */
     case 0x81EC: val = 0x00007000; break;
     case 0x82E8: val = a->cury; break;
     case 0x86E8: val = a->curx; break;
@@ -689,7 +741,7 @@ static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size)
         case 6: val = a->control1; break;
         case 7: val = a->curx; break;
         case 8: val = a->cury; break;
-        case 9: val = a->control2; break;
+        case 10: val = a->control2; break;
         default: val = 0; break;
         }
         break;
@@ -748,7 +800,13 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size)
         a->err_term = val & 0x3FFF;
         return;
     case 0x8118:
-        s3_exec_cmd(s, val & 0xFFFF);
+        if (size == 1 && (addr & 1) == 0) {
+            a->cur_cmd = (a->cur_cmd & 0xFF00) | (val & 0xFF);
+        } else if (size == 1 && (addr & 1) == 1) {
+            s3_exec_cmd(s, (a->cur_cmd & 0x00FF) | ((val & 0xFF) << 8));
+        } else {
+            s3_exec_cmd(s, val & 0xFFFF);
+        }
         return;
     case 0x8120: a->backcolor = val; return;
     case 0x8124: a->forecolor = val; return;
@@ -827,7 +885,15 @@ static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size)
     case 0x8EE8: a->destx    = val & 0x3FFF; break;
     case 0x92E8: a->err_term = val & 0x3FFF; break;
     case 0x96E8: a->map_cnt  = val & 0x0FFF; break;
-    case 0x9AE8: s3_exec_cmd(s, val & 0xFFFF); break;
+    case 0x9AE8:
+        if (size == 1 && (addr & 1) == 0) {
+            a->cur_cmd = (a->cur_cmd & 0xFF00) | (val & 0xFF);
+        } else if (size == 1 && (addr & 1) == 1) {
+            s3_exec_cmd(s, (a->cur_cmd & 0x00FF) | ((val & 0xFF) << 8));
+        } else {
+            s3_exec_cmd(s, val & 0xFFFF);
+        }
+        break;
     case 0x9EE8:
         if (size >= 2) {
             if (a->cur_cmd & 0x1000) {
@@ -877,29 +943,49 @@ static void s3_update_lfb_mapping(S3VGAState *s)
     uint8_t cr59 = s->cr_ext[0x59 - 0x30];
     uint8_t cr5a = s->cr_ext[0x5A - 0x30];
     bool en = (cr58 & 0x10) != 0;
+    bool new_mmio = s3_new_mmio_en(s);
     hwaddr target = ((hwaddr)cr59 << 24) | ((hwaddr)(cr5a & 0xC0) << 16);
     hwaddr bar0_addr = pci_get_bar_addr(&s->dev, 0);
 
-    /* If target matches PCI BAR0 (or LFB disabled or invalid low address), remove custom alias */
-    if (!en || target < 0x01000000 || target == bar0_addr) {
+    /* Gate BAR0+16MB New MMIO on CR53[3] */
+    memory_region_set_enabled(&s->bar0_new_mmio, new_mmio);
+
+    /* Custom LFB alias if CR58[4]=1 moves LFB outside PCI BAR0 */
+    bool need_custom_lfb = en && target >= 0x01000000 && target != bar0_addr;
+    if (!need_custom_lfb) {
         if (s->custom_lfb_mapped) {
             memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_lfb);
             s->custom_lfb_mapped = false;
         }
-        return;
+    } else if (!s->custom_lfb_mapped || s->custom_lfb_addr != target) {
+        if (s->custom_lfb_mapped) {
+            memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_lfb);
+            s->custom_lfb_mapped = false;
+        }
+        memory_region_add_subregion_overlap(pci_address_space(&s->dev), target,
+                                            &s->custom_lfb, 1);
+        s->custom_lfb_addr = target;
+        s->custom_lfb_mapped = true;
     }
 
-    if (s->custom_lfb_mapped && s->custom_lfb_addr == target) {
-        return;
+    /* Custom New MMIO alias at target + 16 MB (matching z486 main_memory.sv) */
+    hwaddr mmio_target = target + 0x01000000;
+    bool need_custom_mmio = new_mmio && need_custom_lfb;
+    if (!need_custom_mmio) {
+        if (s->custom_new_mmio_mapped) {
+            memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_new_mmio);
+            s->custom_new_mmio_mapped = false;
+        }
+    } else if (!s->custom_new_mmio_mapped || s->custom_new_mmio_addr != mmio_target) {
+        if (s->custom_new_mmio_mapped) {
+            memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_new_mmio);
+            s->custom_new_mmio_mapped = false;
+        }
+        memory_region_add_subregion_overlap(pci_address_space(&s->dev), mmio_target,
+                                            &s->custom_new_mmio, 1);
+        s->custom_new_mmio_addr = mmio_target;
+        s->custom_new_mmio_mapped = true;
     }
-    if (s->custom_lfb_mapped) {
-        memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_lfb);
-        s->custom_lfb_mapped = false;
-    }
-    memory_region_add_subregion_overlap(pci_address_space(&s->dev), target,
-                                        &s->custom_lfb, 1);
-    s->custom_lfb_addr = target;
-    s->custom_lfb_mapped = true;
 }
 
 /* ============================================================================
@@ -943,7 +1029,7 @@ static uint32_t s3_crtc_read(S3VGAState *s, uint8_t idx)
                ((s->s3_bank & 0x30) >> 2) |
                (s->start_hi & 0x03);
     case 0x69: return s->start_hi & 0x0F;
-    case 0x6A: return s->s3_bank & 0x3F;
+    case 0x6A: return s->s3_bank & 0x7F;
     default:
         if (idx >= 0x30 && idx <= 0x6F) {
             return s->cr_ext[idx - 0x30];
@@ -986,7 +1072,7 @@ static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
         s->start_hi = (s->start_hi & 0x0C) | ((val >> 4) & 0x03);
         break;
     case 0x35:
-        s->s3_bank = (s->s3_bank & 0x30) | (val & 0x0F);
+        s->s3_bank = (s->s3_bank & 0x70) | (val & 0x0F);
         break;
     case 0x45:
         if (s->vga.cursor_invalidate) {
@@ -1016,12 +1102,18 @@ static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
         else if (s->hgc_fpos == 1) s->hgc_fore = (s->hgc_fore & 0xFF00FF) | ((uint32_t)val << 8);
         else                       s->hgc_fore = (s->hgc_fore & 0x00FFFF) | ((uint32_t)val << 16);
         s->hgc_fpos = (s->hgc_fpos >= 2) ? 0 : (s->hgc_fpos + 1);
+        if (s->vga.cursor_invalidate) {
+            s->vga.cursor_invalidate(&s->vga);
+        }
         break;
     case 0x4B:
         if (s->hgc_bpos == 0)      s->hgc_back = (s->hgc_back & 0xFFFF00) | val;
         else if (s->hgc_bpos == 1) s->hgc_back = (s->hgc_back & 0xFF00FF) | ((uint32_t)val << 8);
         else                       s->hgc_back = (s->hgc_back & 0x00FFFF) | ((uint32_t)val << 16);
         s->hgc_bpos = (s->hgc_bpos >= 2) ? 0 : (s->hgc_bpos + 1);
+        if (s->vga.cursor_invalidate) {
+            s->vga.cursor_invalidate(&s->vga);
+        }
         break;
     case 0x4C:
         s->hgc_startaddr = (s->hgc_startaddr & 0x00FF) | ((val & 0x0F) << 8);
@@ -1043,19 +1135,25 @@ static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
         break;
     case 0x51:
         s->offset_hi = (val >> 4) & 0x03;
-        s->s3_bank   = (s->s3_bank & 0x0F) | ((val & 0x0C) << 2);
+        s->s3_bank   = (s->s3_bank & 0x4F) | ((val & 0x0C) << 2);
         s->start_hi  = (s->start_hi & 0x0C) | (val & 0x03);
         break;
+    case 0x53:
     case 0x58:
     case 0x59:
     case 0x5A:
         s3_update_lfb_mapping(s);
         break;
+    case 0x55:
+        if (s->vga.cursor_invalidate) {
+            s->vga.cursor_invalidate(&s->vga);
+        }
+        break;
     case 0x69:
         s->start_hi = val & 0x0F;
         break;
     case 0x6A:
-        s->s3_bank = val & 0x3F;
+        s->s3_bank = val & 0x7F;
         break;
     default:
         break;
@@ -1238,6 +1336,17 @@ static const MemoryRegionOps s3_new_mmio_ops = {
     .endianness = DEVICE_LITTLE_ENDIAN,
 };
 
+static inline bool s3_banked_mem_active(const S3VGAState *s)
+{
+    const VGACommonState *v = &s->vga;
+    if (!(v->gr[VGA_GFX_MISC] & 0x01)) {
+        return false; /* text mode uses standard VGA plane 0/1/2 */
+    }
+    return s3_svga_active(s) ||
+           s->s3_bank != 0 ||
+           ((s->cr_ext[0x31 - 0x30] & 0x01) && (v->sr[VGA_SEQ_MEMORY_MODE] & VGA_SR04_CHN_4M));
+}
+
 /* Legacy 0xA0000..0xBFFFF memory window (MMIO, S3 banked SVGA, or standard VGA) */
 static uint64_t s3_legacy_mem_read(void *opaque, hwaddr addr, unsigned size)
 {
@@ -1248,12 +1357,12 @@ static uint64_t s3_legacy_mem_read(void *opaque, hwaddr addr, unsigned size)
         return s3_accel_read(s, (uint16_t)addr, (int)size);
     }
 
-    if (addr < 0x10000 && (v->gr[VGA_GFX_MISC] & 0x01) && (s3_svga_active(s) || s->s3_bank != 0)) {
+    if (addr < 0x10000 && s3_banked_mem_active(s)) {
         uint32_t base = ((uint32_t)s->s3_bank << 16) + (uint32_t)addr;
-        uint32_t mask = v->vram_size - 1;
         uint64_t ret = 0;
         for (unsigned i = 0; i < size; i++) {
-            ret |= (uint64_t)v->vram_ptr[(base + i) & mask] << (i * 8);
+            uint8_t b = (base + i < v->vram_size) ? v->vram_ptr[base + i] : 0xFF;
+            ret |= (uint64_t)b << (i * 8);
         }
         return ret;
     }
@@ -1275,13 +1384,14 @@ static void s3_legacy_mem_write(void *opaque, hwaddr addr, uint64_t val, unsigne
         return;
     }
 
-    if (addr < 0x10000 && (v->gr[VGA_GFX_MISC] & 0x01) && (s3_svga_active(s) || s->s3_bank != 0)) {
+    if (addr < 0x10000 && s3_banked_mem_active(s)) {
         uint32_t base = ((uint32_t)s->s3_bank << 16) + (uint32_t)addr;
-        uint32_t mask = v->vram_size - 1;
-        for (unsigned i = 0; i < size; i++) {
-            v->vram_ptr[(base + i) & mask] = (uint8_t)(val >> (i * 8));
+        if (base < v->vram_size) {
+            for (unsigned i = 0; i < size && base + i < v->vram_size; i++) {
+                v->vram_ptr[base + i] = (uint8_t)(val >> (i * 8));
+            }
+            memory_region_set_dirty(&v->vram, base, size);
         }
-        memory_region_set_dirty(&v->vram, base & mask, size);
         return;
     }
 
@@ -1333,13 +1443,16 @@ static void s3_vga_get_resolution(VGACommonState *v, int *pwidth, int *pheight)
     uint8_t cr5d = s->cr_ext[0x5D - 0x30];
     uint8_t cr5e = s->cr_ext[0x5E - 0x30];
     int hde = v->cr[VGA_CRTC_H_DISP] | ((cr5d & 0x02) << 7);
-    int width = (hde + 1) * 8;
+    int h_bytes = (hde + 1) * 8;
 
-    /* In Vision864 15/16bpp non-double-clocked or Trio64 modes where CR01 is doubled */
-    int depth = s3_color_depth_code(s);
-    if ((depth == 1 || depth == 2) && !(s->cr_ext[0x67 - 0x30] & 0x10) && width > 1280) {
-        width /= 2;
-    }
+    /* In S3 byte-clocked 15/16/32bpp modes (e.g. S3VSND.DRV CR67=0x30/0x50/0x70),
+     * CR01+CR5D[1] counts 8-byte groups (1280 for 640x16, 1600 for 800x16,
+     * 2560 for 640x32), matching CR13+CR51[5:4] byte stride. In pixel-clocked
+     * modes (e.g. VBE), CR01 counts 8-pixel groups so h_bytes * bpp <= stride. */
+    int bpp = s3_bpp_bytes(s);
+    uint32_t off_words = v->cr[VGA_CRTC_OFFSET] | ((uint32_t)(s->offset_hi & 0x03) << 8);
+    int line_bytes = off_words ? (int)(off_words << 3) : (s3_accel_pitch_px(s) * bpp);
+    int width = (bpp > 1 && h_bytes * bpp > line_bytes) ? (h_bytes / bpp) : h_bytes;
 
     int height = v->cr[VGA_CRTC_V_DISP_END] |
                  ((v->cr[VGA_CRTC_OVERFLOW] & 0x02) << 7) |
@@ -1450,8 +1563,14 @@ static void s3_cursor_draw_line(VGACommonState *v, uint8_t *d, int y)
     uint32_t fg = s3_hgc_color_rgb(s, s->hgc_fore);
     uint32_t bg = s3_hgc_color_rgb(s, s->hgc_back);
 
+    /* In 32bpp modes with CR45 bit 2 set (S3VSND.DRV CR45=0x05), CR46/47 holds 2*x */
+    int orgx = (int)s->hgc_orgx;
+    if (s3_color_depth_code(s) == 3 && (s->cr_ext[0x45 - 0x30] & 0x04)) {
+        orgx >>= 1;
+    }
+
     for (int cx = s->hgc_posx; cx < 64; cx++) {
-        int sx = (int)s->hgc_orgx + (cx - (int)s->hgc_posx);
+        int sx = orgx + (cx - (int)s->hgc_posx);
         if (sx < 0 || sx >= disp_w) {
             continue;
         }
@@ -1546,6 +1665,11 @@ static void s3_vga_reset(DeviceState *dev)
         memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_lfb);
         s->custom_lfb_mapped = false;
     }
+    if (s->custom_new_mmio_mapped) {
+        memory_region_del_subregion(pci_address_space(&s->dev), &s->custom_new_mmio);
+        s->custom_new_mmio_mapped = false;
+    }
+    memory_region_set_enabled(&s->bar0_new_mmio, false);
 }
 
 static const uint16_t s3_8514_ports[18] = {
@@ -1625,11 +1749,14 @@ static void s3_vga_realize(PCIDevice *dev, Error **errp)
 
     memory_region_init_io(&s->bar0_new_mmio, OBJECT(dev), &s3_new_mmio_ops, s,
                           "s3-new-mmio", 0x10000);
+    memory_region_set_enabled(&s->bar0_new_mmio, false);
     memory_region_add_subregion(&s->bar0, 0x01000000, &s->bar0_new_mmio);
 
-    /* Dynamic LFB alias for custom CR59/CR5A placements */
+    /* Dynamic LFB + New MMIO aliases for custom CR59/CR5A placements */
     memory_region_init_alias(&s->custom_lfb, OBJECT(dev), "s3-custom-lfb",
                              &v->vram, 0, v->vram_size);
+    memory_region_init_io(&s->custom_new_mmio, OBJECT(dev), &s3_new_mmio_ops, s,
+                          "s3-custom-new-mmio", 0x10000);
 
     pci_register_bar(&s->dev, 0, PCI_BASE_ADDRESS_MEM_PREFETCH, &s->bar0);
 }
