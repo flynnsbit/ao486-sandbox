@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>eXoWin3x Top 100 — Verified Visual Gallery (100/100 PASS)</title>
+<style>
+  :root { --bg:#0d1017; --card:#161b26; --border:#262e40; --text:#e8edf5; --muted:#92a0b8; --green:#3dd68c; --accent:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; z-index:10; background:rgba(13,16,23,.94); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); padding:16px 24px; }
+  h1 { margin:0 0 6px; font-size:20px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pill { background:rgba(61,214,140,.16); color:var(--green); border:1px solid rgba(61,214,140,.4); padding:2px 10px; border-radius:999px; font-size:13px; font-weight:600; }
+  .summary { color:var(--muted); font-size:13px; margin-bottom:12px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input, select { background:#1b2230; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 12px; font-size:13px; }
+  input { min-width:260px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; padding:20px 24px 48px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:hidden; transition:transform .12s, border-color .12s; }
+  .card:hover { transform:translateY(-2px); border-color:var(--accent); }
+  .thumb { position:relative; aspect-ratio:4/3; background:#000; cursor:pointer; overflow:hidden; }
+  .thumb img { width:100%; height:100%; object-fit:contain; display:block; }
+  .badge { position:absolute; font-size:11px; font-weight:700; padding:2px 7px; border-radius:5px; }
+  .badge.pass { bottom:8px; right:8px; background:rgba(13,28,20,.88); color:var(--green); border:1px solid rgba(61,214,140,.45); }
+  .badge.idx { top:8px; left:8px; background:rgba(13,16,23,.86); color:#d2dcf0; border:1px solid var(--border); }
+  .meta { padding:10px 12px; }
+  .title { font-weight:600; font-size:14px; line-height:1.3; margin-bottom:4px; }
+  .sub { font-size:12px; color:var(--muted); }
+  .sub code { color:#a5c8ff; font-size:11px; }
+  #modal { display:none; position:fixed; inset:0; z-index:99; background:rgba(0,0,0,.9); align-items:center; justify-content:center; flex-direction:column; padding:24px; }
+  #modal.open { display:flex; }
+  #modal img { max-width:92vw; max-height:82vh; border:1px solid var(--border); border-radius:8px; }
+  #modal-cap { margin-top:12px; font-size:14px; color:#d9e2f2; }
+</style>
+</head>
+<body>
+<header>
+  <h1>eXoWin3x Top 100 — MiSTer z486 S3-Accelerated Pack <span class="pill">100 / 100 VERIFIED PASS</span></h1>
+  <div class="summary">MS-DOS 7.1 (W3XSTART) · Windows 3.1 (S3VSND.DRV + VDDS3VSN.386 + fastmmio=on default, SETVIDEO.BAT VBE toggle) · SB16 A220 I7 D1 H5 P330 · MyMenu 80×25 ANSI · 4,032 MB VHD + 33.87 GB external CDs (70 CD titles, 30 HDD titles)</div>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Filter by title, genre, or folder..." oninput="filterCards()">
+    <select id="media" onchange="filterCards()">
+      <option value="">All Media (100)</option>
+      <option value="cd-rom">CD-ROM (70)</option>
+      <option value="hdd">Hard Disk (30)</option>
+    </select>
+    <span id="count" style="color:var(--muted);font-size:13px;">Showing 100 / 100</span>
+  </div>
+</header>
+<div class="grid" id="grid">
+    <div class="card" data-title="the journeyman project: turbo!" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/001_JOURPT.png', '#001 The Journeyman Project: Turbo! (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/001_JOURPT.png" loading="lazy" alt="The Journeyman Project: Turbo!">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#001</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Journeyman Project: Turbo! ★</div>
+        <div class="sub">1994 · Adventure · CD-ROM · <code>C:\W3X\JOURPT</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dark seed ii" data-genre="adventure;detective / mystery" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/002_DSEED2.png', '#002 Dark Seed II (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/002_DSEED2.png" loading="lazy" alt="Dark Seed II">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#002</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dark Seed II ★</div>
+        <div class="sub">1995 · Adventure;Detective / Mystery · CD-ROM · <code>C:\W3X\DSEED2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="castle of the winds: a question of vengeance" data-genre="action;role-playing" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/003_CASWIND.png', '#003 Castle of the Winds: A Question of Vengeance (1989) — 800x600 · HDD')">
+        <img src="screenshots/003_CASWIND.png" loading="lazy" alt="Castle of the Winds: A Question of Vengeance">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#003</span>
+      </div>
+      <div class="meta">
+        <div class="title">Castle of the Winds: A Question of Vengeance ★</div>
+        <div class="sub">1989 · Action;Role-Playing · HDD · <code>C:\W3X\CASWIND</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="microsoft arcade" data-genre="action;shooter" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/004_MSARC.png', '#004 Microsoft Arcade (1993) — 640x480 · HDD')">
+        <img src="screenshots/004_MSARC.png" loading="lazy" alt="Microsoft Arcade">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#004</span>
+      </div>
+      <div class="meta">
+        <div class="title">Microsoft Arcade ★</div>
+        <div class="sub">1993 · Action;Shooter · HDD · <code>C:\W3X\MSARC</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="101 dalmatians: escape from devil manor" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/005_101DALMA.png', '#005 101 Dalmatians: Escape From DeVil Manor (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/005_101DALMA.png" loading="lazy" alt="101 Dalmatians: Escape From DeVil Manor">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#005</span>
+      </div>
+      <div class="meta">
+        <div class="title">101 Dalmatians: Escape From DeVil Manor ★</div>
+        <div class="sub">1997 · Adventure · CD-ROM · <code>C:\W3X\101DALMA</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="3-d ultra pinball" data-genre="action;pinball" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/006_3DUP.png', '#006 3-D Ultra Pinball (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/006_3DUP.png" loading="lazy" alt="3-D Ultra Pinball">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#006</span>
+      </div>
+      <div class="meta">
+        <div class="title">3-D Ultra Pinball ★</div>
+        <div class="sub">1995 · Action;Pinball · CD-ROM · <code>C:\W3X\3DUP</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="arcade america" data-genre="action;platform" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/007_ARCADEAM.png', '#007 Arcade America (1996) — 800x600 · CD-ROM')">
+        <img src="screenshots/007_ARCADEAM.png" loading="lazy" alt="Arcade America">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#007</span>
+      </div>
+      <div class="meta">
+        <div class="title">Arcade America ★</div>
+        <div class="sub">1996 · Action;Platform · CD-ROM · <code>C:\W3X\ARCADEAM</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="3-d ultra minigolf" data-genre="sports" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/008_3DUPMG.png', '#008 3-D Ultra Minigolf (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/008_3DUPMG.png" loading="lazy" alt="3-D Ultra Minigolf">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#008</span>
+      </div>
+      <div class="meta">
+        <div class="title">3-D Ultra Minigolf ★</div>
+        <div class="sub">1997 · Sports · CD-ROM · <code>C:\W3X\3DUPMG</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="outpost" data-genre="strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/009_OUTPOST.png', '#009 Outpost (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/009_OUTPOST.png" loading="lazy" alt="Outpost">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#009</span>
+      </div>
+      <div class="meta">
+        <div class="title">Outpost ★</div>
+        <div class="sub">1994 · Strategy · CD-ROM · <code>C:\W3X\OUTPOST</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="3-d ultra pinball: creep night" data-genre="action;pinball" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/010_3DUPCN.png', '#010 3-D Ultra Pinball: Creep Night (1996) — 800x600 · CD-ROM')">
+        <img src="screenshots/010_3DUPCN.png" loading="lazy" alt="3-D Ultra Pinball: Creep Night">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#010</span>
+      </div>
+      <div class="meta">
+        <div class="title">3-D Ultra Pinball: Creep Night ★</div>
+        <div class="sub">1996 · Action;Pinball · CD-ROM · <code>C:\W3X\3DUPCN</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="awesome animated monster maker: ultra edition" data-genre="action;adventure;creativity" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/011_AWEMM.png', '#011 AweSome Animated Monster Maker: Ultra Edition (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/011_AWEMM.png" loading="lazy" alt="AweSome Animated Monster Maker: Ultra Edition">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#011</span>
+      </div>
+      <div class="meta">
+        <div class="title">AweSome Animated Monster Maker: Ultra Edition ★</div>
+        <div class="sub">1997 · Action;Adventure;Creativity · CD-ROM · <code>C:\W3X\AWEMM</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="cosmology of kyoto" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/012_COSMOLOG.png', '#012 Cosmology of Kyoto (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/012_COSMOLOG.png" loading="lazy" alt="Cosmology of Kyoto">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#012</span>
+      </div>
+      <div class="meta">
+        <div class="title">Cosmology of Kyoto ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\COSMOLOG</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the incredible machine 3.0" data-genre="puzzle" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/013_TIM23X.png', '#013 The Incredible Machine 3.0 (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/013_TIM23X.png" loading="lazy" alt="The Incredible Machine 3.0">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#013</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Incredible Machine 3.0 ★</div>
+        <div class="sub">1995 · Puzzle · CD-ROM · <code>C:\W3X\TIM23X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="warhammer: shadow of the horned rat" data-genre="role-playing;strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/014_WARHAMME.png', '#014 Warhammer: Shadow of the Horned Rat (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/014_WARHAMME.png" loading="lazy" alt="Warhammer: Shadow of the Horned Rat">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#014</span>
+      </div>
+      <div class="meta">
+        <div class="title">Warhammer: Shadow of the Horned Rat ★</div>
+        <div class="sub">1996 · Role-Playing;Strategy · CD-ROM · <code>C:\W3X\WARHAMME</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="exile: escape from the pit" data-genre="role-playing" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/015_EXILEES.png', '#015 Exile: Escape from the Pit (1995) — 640x480 · HDD')">
+        <img src="screenshots/015_EXILEES.png" loading="lazy" alt="Exile: Escape from the Pit">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#015</span>
+      </div>
+      <div class="meta">
+        <div class="title">Exile: Escape from the Pit ★</div>
+        <div class="sub">1995 · Role-Playing · HDD · <code>C:\W3X\EXILEES</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the dagger of amon ra" data-genre="adventure;detective / mystery" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/016_DAGGER3X.png', '#016 The Dagger of Amon Ra (1992) — 640x480 · CD-ROM')">
+        <img src="screenshots/016_DAGGER3X.png" loading="lazy" alt="The Dagger of Amon Ra">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#016</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Dagger of Amon Ra ★</div>
+        <div class="sub">1992 · Adventure;Detective / Mystery · CD-ROM · <code>C:\W3X\DAGGER3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="chip&#x27;s challenge" data-genre="puzzle;strategy" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/017_CHCH3X.png', '#017 Chip&#x27;s Challenge (1991) — 640x480 · HDD')">
+        <img src="screenshots/017_CHCH3X.png" loading="lazy" alt="Chip&#x27;s Challenge">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#017</span>
+      </div>
+      <div class="meta">
+        <div class="title">Chip&#x27;s Challenge ★</div>
+        <div class="sub">1991 · Puzzle;Strategy · HDD · <code>C:\W3X\CHCH3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="simcity" data-genre="construction and management simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/018_SIMCI3X.png', '#018 SimCity (1992) — 640x480 · CD-ROM')">
+        <img src="screenshots/018_SIMCI3X.png" loading="lazy" alt="SimCity">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#018</span>
+      </div>
+      <div class="meta">
+        <div class="title">SimCity ★</div>
+        <div class="sub">1992 · Construction and Management Simulation · CD-ROM · <code>C:\W3X\SIMCI3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="fury³" data-genre="action;shooter" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/019_FURY3.png', '#019 Fury³ (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/019_FURY3.png" loading="lazy" alt="Fury³">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#019</span>
+      </div>
+      <div class="meta">
+        <div class="title">Fury³ ★</div>
+        <div class="sub">1995 · Action;Shooter · CD-ROM · <code>C:\W3X\FURY3</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="battle beast" data-genre="action;fighting" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/020_BATTLEBE.png', '#020 Battle Beast (1995) — 800x600 · CD-ROM')">
+        <img src="screenshots/020_BATTLEBE.png" loading="lazy" alt="Battle Beast">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#020</span>
+      </div>
+      <div class="meta">
+        <div class="title">Battle Beast ★</div>
+        <div class="sub">1995 · Action;Fighting · CD-ROM · <code>C:\W3X\BATTLEBE</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="9: the last resort" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/021_9THELAS.png', '#021 9: The Last Resort (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/021_9THELAS.png" loading="lazy" alt="9: The Last Resort">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#021</span>
+      </div>
+      <div class="meta">
+        <div class="title">9: The Last Resort ★</div>
+        <div class="sub">1996 · Adventure · CD-ROM · <code>C:\W3X\9THELAS</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="battle chess: enhanced cd-rom" data-genre="strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/022_BCHSCD3X.png', '#022 Battle Chess: Enhanced CD-ROM (1991) — 640x480 · CD-ROM')">
+        <img src="screenshots/022_BCHSCD3X.png" loading="lazy" alt="Battle Chess: Enhanced CD-ROM">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#022</span>
+      </div>
+      <div class="meta">
+        <div class="title">Battle Chess: Enhanced CD-ROM ★</div>
+        <div class="sub">1991 · Strategy · CD-ROM · <code>C:\W3X\BCHSCD3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="bermuda syndrome" data-genre="action;platform" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/023_BERMUDAS.png', '#023 Bermuda Syndrome (1996) — 640x480 · HDD')">
+        <img src="screenshots/023_BERMUDAS.png" loading="lazy" alt="Bermuda Syndrome">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#023</span>
+      </div>
+      <div class="meta">
+        <div class="title">Bermuda Syndrome ★</div>
+        <div class="sub">1996 · Action;Platform · HDD · <code>C:\W3X\BERMUDAS</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="burn:cycle" data-genre="action;adventure;interactive movie" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/024_BURNCYC.png', '#024 Burn:Cycle (1995) — 640x400 · CD-ROM')">
+        <img src="screenshots/024_BURNCYC.png" loading="lazy" alt="Burn:Cycle">
+        <span class="badge pass">PASS · 640x400</span>
+        <span class="badge idx">#024</span>
+      </div>
+      <div class="meta">
+        <div class="title">Burn:Cycle ★</div>
+        <div class="sub">1995 · Action;Adventure;Interactive Movie · CD-ROM · <code>C:\W3X\BURNCYC</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="creatures" data-genre="life simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/025_CREATURS.png', '#025 Creatures (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/025_CREATURS.png" loading="lazy" alt="Creatures">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#025</span>
+      </div>
+      <div class="meta">
+        <div class="title">Creatures ★</div>
+        <div class="sub">1997 · Life Simulation · CD-ROM · <code>C:\W3X\CREATURS</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dare to dream part one: in a darkened room" data-genre="adventure;detective / mystery" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/026_D2D1.png', '#026 Dare to Dream Part One: In a Darkened Room (1993) — 640x480 · HDD')">
+        <img src="screenshots/026_D2D1.png" loading="lazy" alt="Dare to Dream Part One: In a Darkened Room">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#026</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dare to Dream Part One: In a Darkened Room ★</div>
+        <div class="sub">1993 · Adventure;Detective / Mystery · HDD · <code>C:\W3X\D2D1</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dare to dream part three: christian&#x27;s lair" data-genre="adventure;detective / mystery" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/027_D2D3.png', '#027 Dare to Dream Part Three: Christian&#x27;s Lair (1994) — 640x480 · HDD')">
+        <img src="screenshots/027_D2D3.png" loading="lazy" alt="Dare to Dream Part Three: Christian&#x27;s Lair">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#027</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dare to Dream Part Three: Christian&#x27;s Lair ★</div>
+        <div class="sub">1994 · Adventure;Detective / Mystery · HDD · <code>C:\W3X\D2D3</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dare to dream part two: in search of the beast" data-genre="adventure;detective / mystery" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/028_D2D2.png', '#028 Dare to Dream Part Two: In Search of the Beast (1994) — 640x480 · HDD')">
+        <img src="screenshots/028_D2D2.png" loading="lazy" alt="Dare to Dream Part Two: In Search of the Beast">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#028</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dare to Dream Part Two: In Search of the Beast ★</div>
+        <div class="sub">1994 · Adventure;Detective / Mystery · HDD · <code>C:\W3X\D2D2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="deadlock: planetary conquest" data-genre="construction and management simulation;strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/029_DEADLOCK.png', '#029 Deadlock: Planetary Conquest (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/029_DEADLOCK.png" loading="lazy" alt="Deadlock: Planetary Conquest">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#029</span>
+      </div>
+      <div class="meta">
+        <div class="title">Deadlock: Planetary Conquest ★</div>
+        <div class="sub">1996 · Construction and Management Simulation;Strategy · CD-ROM · <code>C:\W3X\DEADLOCK</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="disney&#x27;s timon &amp; pumbaa&#x27;s jungle games" data-genre="action;arcade;pinball" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/030_TIMPUMB.png', '#030 Disney&#x27;s Timon &amp; Pumbaa&#x27;s Jungle Games (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/030_TIMPUMB.png" loading="lazy" alt="Disney&#x27;s Timon &amp; Pumbaa&#x27;s Jungle Games">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#030</span>
+      </div>
+      <div class="meta">
+        <div class="title">Disney&#x27;s Timon &amp; Pumbaa&#x27;s Jungle Games ★</div>
+        <div class="sub">1995 · Action;Arcade;Pinball · CD-ROM · <code>C:\W3X\TIMPUMB</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dust: a tale of the wired west" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/031_DUSTATA.png', '#031 Dust: A Tale of the Wired West (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/031_DUSTATA.png" loading="lazy" alt="Dust: A Tale of the Wired West">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#031</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dust: A Tale of the Wired West ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\DUSTATA</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="déjà vu i &amp; ii: the casebooks of ace harding" data-genre="adventure;detective / mystery" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/032_DEJAVUII.png', '#032 Déjà Vu I &amp; II: The Casebooks of Ace Harding (1992) — 800x600 · HDD')">
+        <img src="screenshots/032_DEJAVUII.png" loading="lazy" alt="Déjà Vu I &amp; II: The Casebooks of Ace Harding">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#032</span>
+      </div>
+      <div class="meta">
+        <div class="title">Déjà Vu I &amp; II: The Casebooks of Ace Harding ★</div>
+        <div class="sub">1992 · Adventure;Detective / Mystery · HDD · <code>C:\W3X\DEJAVUII</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="earthsiege 2" data-genre="action;vehicle simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/033_EARTHSIE.png', '#033 EarthSiege 2 (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/033_EARTHSIE.png" loading="lazy" alt="EarthSiege 2">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#033</span>
+      </div>
+      <div class="meta">
+        <div class="title">EarthSiege 2 ★</div>
+        <div class="sub">1996 · Action;Vehicle Simulation · CD-ROM · <code>C:\W3X\EARTHSIE</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="full tilt! 2 pinball" data-genre="action;pinball" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/034_FTILT2.png', '#034 Full Tilt! 2 Pinball (1996) — 1024x768 · CD-ROM')">
+        <img src="screenshots/034_FTILT2.png" loading="lazy" alt="Full Tilt! 2 Pinball">
+        <span class="badge pass">PASS · 1024x768</span>
+        <span class="badge idx">#034</span>
+      </div>
+      <div class="meta">
+        <div class="title">Full Tilt! 2 Pinball ★</div>
+        <div class="sub">1996 · Action;Pinball · CD-ROM · <code>C:\W3X\FTILT2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="full tilt! pinball" data-genre="action;pinball" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/035_FTILTP.png', '#035 Full Tilt! Pinball (1995) — 1024x768 · CD-ROM')">
+        <img src="screenshots/035_FTILTP.png" loading="lazy" alt="Full Tilt! Pinball">
+        <span class="badge pass">PASS · 1024x768</span>
+        <span class="badge idx">#035</span>
+      </div>
+      <div class="meta">
+        <div class="title">Full Tilt! Pinball ★</div>
+        <div class="sub">1995 · Action;Pinball · CD-ROM · <code>C:\W3X\FTILTP</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="gabriel knight: sins of the fathers" data-genre="adventure;detective / mystery" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/036_GK13X.png', '#036 Gabriel Knight: Sins of the Fathers (1993) — 640x480 · CD-ROM')">
+        <img src="screenshots/036_GK13X.png" loading="lazy" alt="Gabriel Knight: Sins of the Fathers">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#036</span>
+      </div>
+      <div class="meta">
+        <div class="title">Gabriel Knight: Sins of the Fathers ★</div>
+        <div class="sub">1993 · Adventure;Detective / Mystery · CD-ROM · <code>C:\W3X\GK13X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="gadget: invention, travel &amp; adventure" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/037_GADGETI.png', '#037 Gadget: Invention, Travel &amp; Adventure (1993) — 640x480 · CD-ROM')">
+        <img src="screenshots/037_GADGETI.png" loading="lazy" alt="Gadget: Invention, Travel &amp; Adventure">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#037</span>
+      </div>
+      <div class="meta">
+        <div class="title">Gadget: Invention, Travel &amp; Adventure ★</div>
+        <div class="sub">1993 · Adventure · CD-ROM · <code>C:\W3X\GADGETI</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="jezzball" data-genre="action;puzzle" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/038_JEZZBALL.png', '#038 JezzBall (1992) — 640x480 · HDD')">
+        <img src="screenshots/038_JEZZBALL.png" loading="lazy" alt="JezzBall">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#038</span>
+      </div>
+      <div class="meta">
+        <div class="title">JezzBall ★</div>
+        <div class="sub">1992 · Action;Puzzle · HDD · <code>C:\W3X\JEZZBALL</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="king&#x27;s quest v: absence makes the heart go yonder!" data-genre="adventure" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/039_KQ5WIN.png', '#039 King&#x27;s Quest V: Absence Makes the Heart Go Yonder! (1992) — 640x480 · HDD')">
+        <img src="screenshots/039_KQ5WIN.png" loading="lazy" alt="King&#x27;s Quest V: Absence Makes the Heart Go Yonder!">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#039</span>
+      </div>
+      <div class="meta">
+        <div class="title">King&#x27;s Quest V: Absence Makes the Heart Go Yonder! ★</div>
+        <div class="sub">1992 · Adventure · HDD · <code>C:\W3X\KQ5WIN</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="king&#x27;s quest vi: heir today, gone tomorrow" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/040_KQ6CD3X.png', '#040 King&#x27;s Quest VI: Heir Today, Gone Tomorrow (1993) — 640x480 · CD-ROM')">
+        <img src="screenshots/040_KQ6CD3X.png" loading="lazy" alt="King&#x27;s Quest VI: Heir Today, Gone Tomorrow">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#040</span>
+      </div>
+      <div class="meta">
+        <div class="title">King&#x27;s Quest VI: Heir Today, Gone Tomorrow ★</div>
+        <div class="sub">1993 · Adventure · CD-ROM · <code>C:\W3X\KQ6CD3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="king&#x27;s quest vii: the princeless bride" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/041_KQ73X.png', '#041 King&#x27;s Quest VII: The Princeless Bride (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/041_KQ73X.png" loading="lazy" alt="King&#x27;s Quest VII: The Princeless Bride">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#041</span>
+      </div>
+      <div class="meta">
+        <div class="title">King&#x27;s Quest VII: The Princeless Bride ★</div>
+        <div class="sub">1994 · Adventure · CD-ROM · <code>C:\W3X\KQ73X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="leisure suit larry 6: shape up or slip out!" data-genre="adult;adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/042_LSL6WIN.png', '#042 Leisure Suit Larry 6: Shape Up or Slip Out! (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/042_LSL6WIN.png" loading="lazy" alt="Leisure Suit Larry 6: Shape Up or Slip Out!">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#042</span>
+      </div>
+      <div class="meta">
+        <div class="title">Leisure Suit Larry 6: Shape Up or Slip Out! ★</div>
+        <div class="sub">1994 · Adult;Adventure · CD-ROM · <code>C:\W3X\LSL6WIN</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="marble drop" data-genre="puzzle" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/043_MARBLEDR.png', '#043 Marble Drop (1997) — 800x600 · CD-ROM')">
+        <img src="screenshots/043_MARBLEDR.png" loading="lazy" alt="Marble Drop">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#043</span>
+      </div>
+      <div class="meta">
+        <div class="title">Marble Drop ★</div>
+        <div class="sub">1997 · Puzzle · CD-ROM · <code>C:\W3X\MARBLEDR</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="maui mallard in cold shadow" data-genre="action;platform" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/044_MAUIMALL.png', '#044 Maui Mallard in Cold Shadow (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/044_MAUIMALL.png" loading="lazy" alt="Maui Mallard in Cold Shadow">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#044</span>
+      </div>
+      <div class="meta">
+        <div class="title">Maui Mallard in Cold Shadow ★</div>
+        <div class="sub">1996 · Action;Platform · CD-ROM · <code>C:\W3X\MAUIMALL</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="microsoft golf 2.0" data-genre="sports" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/045_MSGOLF2.png', '#045 Microsoft Golf 2.0 (1995) — 800x600 · CD-ROM')">
+        <img src="screenshots/045_MSGOLF2.png" loading="lazy" alt="Microsoft Golf 2.0">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#045</span>
+      </div>
+      <div class="meta">
+        <div class="title">Microsoft Golf 2.0 ★</div>
+        <div class="sub">1995 · Sports · CD-ROM · <code>C:\W3X\MSGOLF2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="monty python&#x27;s complete waste of time" data-genre="adventure;arcade" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/046_MPWASTE.png', '#046 Monty Python&#x27;s Complete Waste of Time (1994) — 800x600 · CD-ROM')">
+        <img src="screenshots/046_MPWASTE.png" loading="lazy" alt="Monty Python&#x27;s Complete Waste of Time">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#046</span>
+      </div>
+      <div class="meta">
+        <div class="title">Monty Python&#x27;s Complete Waste of Time ★</div>
+        <div class="sub">1994 · Adventure;Arcade · CD-ROM · <code>C:\W3X\MPWASTE</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="mordor: the depths of dejenol" data-genre="role-playing" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/047_MORDORT.png', '#047 Mordor: The Depths of Dejenol (1995) — 800x600 · HDD')">
+        <img src="screenshots/047_MORDORT.png" loading="lazy" alt="Mordor: The Depths of Dejenol">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#047</span>
+      </div>
+      <div class="meta">
+        <div class="title">Mordor: The Depths of Dejenol ★</div>
+        <div class="sub">1995 · Role-Playing · HDD · <code>C:\W3X\MORDORT</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="myst" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/048_MYST.png', '#048 Myst (1993) — 640x480 · CD-ROM')">
+        <img src="screenshots/048_MYST.png" loading="lazy" alt="Myst">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#048</span>
+      </div>
+      <div class="meta">
+        <div class="title">Myst ★</div>
+        <div class="sub">1993 · Adventure · CD-ROM · <code>C:\W3X\MYST</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="nitemare 3d" data-genre="action;first person shooter" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/049_NITE3D3X.png', '#049 Nitemare 3D (1994) — 640x480 · HDD')">
+        <img src="screenshots/049_NITE3D3X.png" loading="lazy" alt="Nitemare 3D">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#049</span>
+      </div>
+      <div class="meta">
+        <div class="title">Nitemare 3D ★</div>
+        <div class="sub">1994 · Action;First Person Shooter · HDD · <code>C:\W3X\NITE3D3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="out of this world" data-genre="action;platform;shooter" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/050_OOTW3X.png', '#050 Out of This World (1995) — 640x480 · HDD')">
+        <img src="screenshots/050_OOTW3X.png" loading="lazy" alt="Out of This World">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#050</span>
+      </div>
+      <div class="meta">
+        <div class="title">Out of This World ★</div>
+        <div class="sub">1995 · Action;Platform;Shooter · HDD · <code>C:\W3X\OOTW3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="pirates! gold" data-genre="adventure" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/051_PGOLD3X.png', '#051 Pirates! Gold (1994) — 640x480 · HDD')">
+        <img src="screenshots/051_PGOLD3X.png" loading="lazy" alt="Pirates! Gold">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#051</span>
+      </div>
+      <div class="meta">
+        <div class="title">Pirates! Gold ★</div>
+        <div class="sub">1994 · Adventure · HDD · <code>C:\W3X\PGOLD3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="quest for glory iv: shadows of darkness" data-genre="action;adventure;role-playing" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/052_QFG43X.png', '#052 Quest For Glory IV: Shadows of Darkness (1993) — 640x480 · CD-ROM')">
+        <img src="screenshots/052_QFG43X.png" loading="lazy" alt="Quest For Glory IV: Shadows of Darkness">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#052</span>
+      </div>
+      <div class="meta">
+        <div class="title">Quest For Glory IV: Shadows of Darkness ★</div>
+        <div class="sub">1993 · Action;Adventure;Role-Playing · CD-ROM · <code>C:\W3X\QFG43X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="shadowgate" data-genre="adventure" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/053_SHADOWGA.png', '#053 Shadowgate (1993) — 800x600 · HDD')">
+        <img src="screenshots/053_SHADOWGA.png" loading="lazy" alt="Shadowgate">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#053</span>
+      </div>
+      <div class="meta">
+        <div class="title">Shadowgate ★</div>
+        <div class="sub">1993 · Adventure · HDD · <code>C:\W3X\SHADOWGA</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="shivers" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/054_SHIVERS.png', '#054 Shivers (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/054_SHIVERS.png" loading="lazy" alt="Shivers">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#054</span>
+      </div>
+      <div class="meta">
+        <div class="title">Shivers ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\SHIVERS</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="sid meier&#x27;s civilization" data-genre="construction and management simulation;strategy" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/055_CIV3X.png', '#055 Sid Meier&#x27;s Civilization (1993) — 800x600 · HDD')">
+        <img src="screenshots/055_CIV3X.png" loading="lazy" alt="Sid Meier&#x27;s Civilization">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#055</span>
+      </div>
+      <div class="meta">
+        <div class="title">Sid Meier&#x27;s Civilization ★</div>
+        <div class="sub">1993 · Construction and Management Simulation;Strategy · HDD · <code>C:\W3X\CIV3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="sid meier&#x27;s civilization ii" data-genre="construction and management simulation;strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/056_CIV2.png', '#056 Sid Meier&#x27;s Civilization II (1996) — 800x600 · CD-ROM')">
+        <img src="screenshots/056_CIV2.png" loading="lazy" alt="Sid Meier&#x27;s Civilization II">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#056</span>
+      </div>
+      <div class="meta">
+        <div class="title">Sid Meier&#x27;s Civilization II ★</div>
+        <div class="sub">1996 · Construction and Management Simulation;Strategy · CD-ROM · <code>C:\W3X\CIV2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="simcity 2000: cd collection" data-genre="construction and management simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/057_SIMC23X.png', '#057 SimCity 2000: CD Collection (1996) — 1024x768 · CD-ROM')">
+        <img src="screenshots/057_SIMC23X.png" loading="lazy" alt="SimCity 2000: CD Collection">
+        <span class="badge pass">PASS · 1024x768</span>
+        <span class="badge idx">#057</span>
+      </div>
+      <div class="meta">
+        <div class="title">SimCity 2000: CD Collection ★</div>
+        <div class="sub">1996 · Construction and Management Simulation · CD-ROM · <code>C:\W3X\SIMC23X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="simearth: the living planet" data-genre="simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/058_SIMEA3X.png', '#058 SimEarth: The Living Planet (1990) — 1024x768 · CD-ROM')">
+        <img src="screenshots/058_SIMEA3X.png" loading="lazy" alt="SimEarth: The Living Planet">
+        <span class="badge pass">PASS · 1024x768</span>
+        <span class="badge idx">#058</span>
+      </div>
+      <div class="meta">
+        <div class="title">SimEarth: The Living Planet ★</div>
+        <div class="sub">1990 · Simulation · CD-ROM · <code>C:\W3X\SIMEA3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="simlife" data-genre="construction and management simulation;life simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/059_SIMLI3X.png', '#059 SimLife (1992) — 1024x768 · CD-ROM')">
+        <img src="screenshots/059_SIMLI3X.png" loading="lazy" alt="SimLife">
+        <span class="badge pass">PASS · 1024x768</span>
+        <span class="badge idx">#059</span>
+      </div>
+      <div class="meta">
+        <div class="title">SimLife ★</div>
+        <div class="sub">1992 · Construction and Management Simulation;Life Simulation · CD-ROM · <code>C:\W3X\SIMLI3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="sleeping cubs test of courage" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/060_SLEEPCUB.png', '#060 Sleeping Cubs Test of Courage (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/060_SLEEPCUB.png" loading="lazy" alt="Sleeping Cubs Test of Courage">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#060</span>
+      </div>
+      <div class="meta">
+        <div class="title">Sleeping Cubs Test of Courage ★</div>
+        <div class="sub">1996 · Adventure · CD-ROM · <code>C:\W3X\SLEEPCUB</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="space quest 6: roger wilco in the spinal frontier" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/061_SQ63X.png', '#061 Space Quest 6: Roger Wilco in the Spinal Frontier (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/061_SQ63X.png" loading="lazy" alt="Space Quest 6: Roger Wilco in the Spinal Frontier">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#061</span>
+      </div>
+      <div class="meta">
+        <div class="title">Space Quest 6: Roger Wilco in the Spinal Frontier ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\SQ63X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="space quest iv: roger wilco and the time rippers" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/062_SQ4CD3X.png', '#062 Space Quest IV: Roger Wilco and the Time Rippers (1992) — 640x480 · CD-ROM')">
+        <img src="screenshots/062_SQ4CD3X.png" loading="lazy" alt="Space Quest IV: Roger Wilco and the Time Rippers">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#062</span>
+      </div>
+      <div class="meta">
+        <div class="title">Space Quest IV: Roger Wilco and the Time Rippers ★</div>
+        <div class="sub">1992 · Adventure · CD-ROM · <code>C:\W3X\SQ4CD3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="spaceward ho!" data-genre="construction and management simulation;strategy" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/063_SPCHO3X.png', '#063 Spaceward Ho! (1992) — 800x600 · HDD')">
+        <img src="screenshots/063_SPCHO3X.png" loading="lazy" alt="Spaceward Ho!">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#063</span>
+      </div>
+      <div class="meta">
+        <div class="title">Spaceward Ho! ★</div>
+        <div class="sub">1992 · Construction and Management Simulation;Strategy · HDD · <code>C:\W3X\SPCHO3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the bizarre adventures of woodruff and the schnibble" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/064_THEBIZAR.png', '#064 The Bizarre Adventures of Woodruff and the Schnibble (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/064_THEBIZAR.png" loading="lazy" alt="The Bizarre Adventures of Woodruff and the Schnibble">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#064</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Bizarre Adventures of Woodruff and the Schnibble ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\THEBIZAR</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the dark eye" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/065_THEDARKE.png', '#065 The Dark Eye (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/065_THEDARKE.png" loading="lazy" alt="The Dark Eye">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#065</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Dark Eye ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\THEDARKE</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="harpoon classic" data-genre="strategy;vehicle simulation" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/066_HARPC95.png', '#066 Harpoon Classic (1995) — 640x480 · HDD')">
+        <img src="screenshots/066_HARPC95.png" loading="lazy" alt="Harpoon Classic">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#066</span>
+      </div>
+      <div class="meta">
+        <div class="title">Harpoon Classic</div>
+        <div class="sub">1995 · Strategy;Vehicle Simulation · HDD · <code>C:\W3X\HARPC95</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the even more! incredible machine" data-genre="puzzle" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/067_TEMIM3X.png', '#067 The Even More! Incredible Machine (1993) — 640x480 · HDD')">
+        <img src="screenshots/067_TEMIM3X.png" loading="lazy" alt="The Even More! Incredible Machine">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#067</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Even More! Incredible Machine ★</div>
+        <div class="sub">1993 · Puzzle · HDD · <code>C:\W3X\TEMIM3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the incredible toon machine" data-genre="puzzle" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/068_TITM3X.png', '#068 The Incredible Toon Machine (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/068_TITM3X.png" loading="lazy" alt="The Incredible Toon Machine">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#068</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Incredible Toon Machine ★</div>
+        <div class="sub">1994 · Puzzle · CD-ROM · <code>C:\W3X\TITM3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the rise &amp; rule of ancient empires" data-genre="construction and management simulation;strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/069_THERISER.png', '#069 The Rise &amp; Rule of Ancient Empires (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/069_THERISER.png" loading="lazy" alt="The Rise &amp; Rule of Ancient Empires">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#069</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Rise &amp; Rule of Ancient Empires ★</div>
+        <div class="sub">1996 · Construction and Management Simulation;Strategy · CD-ROM · <code>C:\W3X\THERISER</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="torin&#x27;s passage" data-genre="adventure" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/070_TORIN3X.png', '#070 Torin&#x27;s Passage (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/070_TORIN3X.png" loading="lazy" alt="Torin&#x27;s Passage">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#070</span>
+      </div>
+      <div class="meta">
+        <div class="title">Torin&#x27;s Passage ★</div>
+        <div class="sub">1995 · Adventure · CD-ROM · <code>C:\W3X\TORIN3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="uninvited" data-genre="adventure" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/071_UNINVI3X.png', '#071 Uninvited (1993) — 800x600 · HDD')">
+        <img src="screenshots/071_UNINVI3X.png" loading="lazy" alt="Uninvited">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#071</span>
+      </div>
+      <div class="meta">
+        <div class="title">Uninvited ★</div>
+        <div class="sub">1993 · Adventure · HDD · <code>C:\W3X\UNINVI3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="you don&#x27;t know jack" data-genre="game show;quiz" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/072_YDKJ.png', '#072 You Don&#x27;t Know Jack (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/072_YDKJ.png" loading="lazy" alt="You Don&#x27;t Know Jack">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#072</span>
+      </div>
+      <div class="meta">
+        <div class="title">You Don&#x27;t Know Jack ★</div>
+        <div class="sub">1995 · Game Show;Quiz · CD-ROM · <code>C:\W3X\YDKJ</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="you don&#x27;t know jack: volume 2" data-genre="game show;quiz" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/073_YDKJ2.png', '#073 You Don&#x27;t Know Jack: Volume 2 (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/073_YDKJ2.png" loading="lazy" alt="You Don&#x27;t Know Jack: Volume 2">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#073</span>
+      </div>
+      <div class="meta">
+        <div class="title">You Don&#x27;t Know Jack: Volume 2 ★</div>
+        <div class="sub">1996 · Game Show;Quiz · CD-ROM · <code>C:\W3X\YDKJ2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="you don&#x27;t know jack: volume 3" data-genre="game show;quiz" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/074_YDKJ3.png', '#074 You Don&#x27;t Know Jack: Volume 3 (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/074_YDKJ3.png" loading="lazy" alt="You Don&#x27;t Know Jack: Volume 3">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#074</span>
+      </div>
+      <div class="meta">
+        <div class="title">You Don&#x27;t Know Jack: Volume 3 ★</div>
+        <div class="sub">1997 · Game Show;Quiz · CD-ROM · <code>C:\W3X\YDKJ3</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="scholastic&#x27;s the magic school bus explores the human body" data-genre="education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/075_MSBHUMAN.png', '#075 Scholastic&#x27;s The Magic School Bus Explores the Human Body (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/075_MSBHUMAN.png" loading="lazy" alt="Scholastic&#x27;s The Magic School Bus Explores the Human Body">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#075</span>
+      </div>
+      <div class="meta">
+        <div class="title">Scholastic&#x27;s The Magic School Bus Explores the Human Body ★</div>
+        <div class="sub">1994 · Education · CD-ROM · <code>C:\W3X\MSBHUMAN</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="where in the world is carmen sandiego?" data-genre="adventure;education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/076_WHEREINT.png', '#076 Where in the World is Carmen Sandiego? (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/076_WHEREINT.png" loading="lazy" alt="Where in the World is Carmen Sandiego?">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#076</span>
+      </div>
+      <div class="meta">
+        <div class="title">Where in the World is Carmen Sandiego? ★</div>
+        <div class="sub">1995 · Adventure;Education · CD-ROM · <code>C:\W3X\WHEREINT</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="pajama sam: no need to hide when it&#x27;s dark outside" data-genre="adventure;education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/077_PSNNH.png', '#077 Pajama Sam: No Need to Hide When It&#x27;s Dark Outside (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/077_PSNNH.png" loading="lazy" alt="Pajama Sam: No Need to Hide When It&#x27;s Dark Outside">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#077</span>
+      </div>
+      <div class="meta">
+        <div class="title">Pajama Sam: No Need to Hide When It&#x27;s Dark Outside ★</div>
+        <div class="sub">1996 · Adventure;Education · CD-ROM · <code>C:\W3X\PSNNH</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="spy fox in &#x27;dry cereal&#x27;" data-genre="adventure;education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/078_SFDRY.png', '#078 Spy Fox in &#x27;Dry Cereal&#x27; (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/078_SFDRY.png" loading="lazy" alt="Spy Fox in &#x27;Dry Cereal&#x27;">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#078</span>
+      </div>
+      <div class="meta">
+        <div class="title">Spy Fox in &#x27;Dry Cereal&#x27; ★</div>
+        <div class="sub">1997 · Adventure;Education · CD-ROM · <code>C:\W3X\SFDRY</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the lost mind of dr. brain" data-genre="education;puzzle" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/079_THELOSTM.png', '#079 The Lost Mind of Dr. Brain (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/079_THELOSTM.png" loading="lazy" alt="The Lost Mind of Dr. Brain">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#079</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Lost Mind of Dr. Brain ★</div>
+        <div class="sub">1995 · Education;Puzzle · CD-ROM · <code>C:\W3X\THELOSTM</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the manhole: cd-rom masterpiece edition" data-genre="adventure;education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/080_THEMANHO.png', '#080 The Manhole: CD-ROM Masterpiece Edition (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/080_THEMANHO.png" loading="lazy" alt="The Manhole: CD-ROM Masterpiece Edition">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#080</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Manhole: CD-ROM Masterpiece Edition ★</div>
+        <div class="sub">1994 · Adventure;Education · CD-ROM · <code>C:\W3X\THEMANHO</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the oregon trail" data-genre="adventure;education;life simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/081_OTRAIL3X.png', '#081 The Oregon Trail (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/081_OTRAIL3X.png" loading="lazy" alt="The Oregon Trail">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#081</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Oregon Trail ★</div>
+        <div class="sub">1996 · Adventure;Education;Life Simulation · CD-ROM · <code>C:\W3X\OTRAIL3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the time warp of dr. brain" data-genre="education;puzzle" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/082_THETIMEW.png', '#082 The Time Warp Of Dr. Brain (1996) — 640x480 · CD-ROM')">
+        <img src="screenshots/082_THETIMEW.png" loading="lazy" alt="The Time Warp Of Dr. Brain">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#082</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Time Warp Of Dr. Brain ★</div>
+        <div class="sub">1996 · Education;Puzzle · CD-ROM · <code>C:\W3X\THETIMEW</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="where in the usa is carmen sandiego?" data-genre="adventure;detective / mystery;education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/083_CSUSA.png', '#083 Where in the USA is Carmen Sandiego? (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/083_CSUSA.png" loading="lazy" alt="Where in the USA is Carmen Sandiego?">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#083</span>
+      </div>
+      <div class="meta">
+        <div class="title">Where in the USA is Carmen Sandiego? ★</div>
+        <div class="sub">1995 · Adventure;Detective / Mystery;Education · CD-ROM · <code>C:\W3X\CSUSA</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="where in time is carmen sandiego?" data-genre="adventure;education" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/084_CSTIME.png', '#084 Where in Time is Carmen Sandiego? (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/084_CSTIME.png" loading="lazy" alt="Where in Time is Carmen Sandiego?">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#084</span>
+      </div>
+      <div class="meta">
+        <div class="title">Where in Time is Carmen Sandiego? ★</div>
+        <div class="sub">1997 · Adventure;Education · CD-ROM · <code>C:\W3X\CSTIME</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="simtower: the vertical empire" data-genre="construction and management simulation;simulation" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/085_SIMTOWER.png', '#085 SimTower: The Vertical Empire (1994) — 1024x768 · CD-ROM')">
+        <img src="screenshots/085_SIMTOWER.png" loading="lazy" alt="SimTower: The Vertical Empire">
+        <span class="badge pass">PASS · 1024x768</span>
+        <span class="badge idx">#085</span>
+      </div>
+      <div class="meta">
+        <div class="title">SimTower: The Vertical Empire</div>
+        <div class="sub">1994 · Construction and Management Simulation;Simulation · CD-ROM · <code>C:\W3X\SIMTOWER</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="backyard baseball" data-genre="sports" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/086_BACKBASE.png', '#086 Backyard Baseball (1997) — 640x480 · CD-ROM')">
+        <img src="screenshots/086_BACKBASE.png" loading="lazy" alt="Backyard Baseball">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#086</span>
+      </div>
+      <div class="meta">
+        <div class="title">Backyard Baseball</div>
+        <div class="sub">1997 · Sports · CD-ROM · <code>C:\W3X\BACKBASE</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="skifree" data-genre="sports" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/087_SKIFREE.png', '#087 SkiFree (1991) — 640x480 · HDD')">
+        <img src="screenshots/087_SKIFREE.png" loading="lazy" alt="SkiFree">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#087</span>
+      </div>
+      <div class="meta">
+        <div class="title">SkiFree</div>
+        <div class="sub">1991 · Sports · HDD · <code>C:\W3X\SKIFREE</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="arcade mania" data-genre="action;shooter;paddle / pong" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/088_ARCADEMA.png', '#088 Arcade Mania (1995) — 640x480 · HDD')">
+        <img src="screenshots/088_ARCADEMA.png" loading="lazy" alt="Arcade Mania">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#088</span>
+      </div>
+      <div class="meta">
+        <div class="title">Arcade Mania</div>
+        <div class="sub">1995 · Action;Shooter;Paddle / Pong · HDD · <code>C:\W3X\ARCADEMA</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="activision&#x27;s atari 2600 action pack 2" data-genre="action" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/089_2600P2.png', '#089 Activision&#x27;s Atari 2600 Action Pack 2 (1995) — 640x480 · HDD')">
+        <img src="screenshots/089_2600P2.png" loading="lazy" alt="Activision&#x27;s Atari 2600 Action Pack 2">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#089</span>
+      </div>
+      <div class="meta">
+        <div class="title">Activision&#x27;s Atari 2600 Action Pack 2</div>
+        <div class="sub">1995 · Action · HDD · <code>C:\W3X\2600P2</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="disney&#x27;s the jungle book" data-genre="action;platform" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/090_DISJB3X.png', '#090 Disney&#x27;s The Jungle Book (1995) — 640x480 · HDD')">
+        <img src="screenshots/090_DISJB3X.png" loading="lazy" alt="Disney&#x27;s The Jungle Book">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#090</span>
+      </div>
+      <div class="meta">
+        <div class="title">Disney&#x27;s The Jungle Book</div>
+        <div class="sub">1995 · Action;Platform · HDD · <code>C:\W3X\DISJB3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dr. ditto" data-genre="puzzle;strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/091_DRDITTO.png', '#091 Dr. Ditto (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/091_DRDITTO.png" loading="lazy" alt="Dr. Ditto">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#091</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dr. Ditto</div>
+        <div class="sub">1995 · Puzzle;Strategy · CD-ROM · <code>C:\W3X\DRDITTO</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="smart games word puzzles #1" data-genre="board / party game;puzzle" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/092_SGWORDP.png', '#092 Smart Games Word Puzzles #1 (1996) — 640x480 · HDD')">
+        <img src="screenshots/092_SGWORDP.png" loading="lazy" alt="Smart Games Word Puzzles #1">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#092</span>
+      </div>
+      <div class="meta">
+        <div class="title">Smart Games Word Puzzles #1</div>
+        <div class="sub">1996 · Board / Party Game;Puzzle · HDD · <code>C:\W3X\SGWORDP</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="alientic" data-genre="board / party game;strategy" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/093_ALIENTIC.png', '#093 AlienTic (1992) — 640x480 · HDD')">
+        <img src="screenshots/093_ALIENTIC.png" loading="lazy" alt="AlienTic">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#093</span>
+      </div>
+      <div class="meta">
+        <div class="title">AlienTic</div>
+        <div class="sub">1992 · Board / Party Game;Strategy · HDD · <code>C:\W3X\ALIENTIC</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="battle hamster" data-genre="action;fighting" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/094_BATTHAM.png', '#094 Battle Hamster (1995) — 640x480 · HDD')">
+        <img src="screenshots/094_BATTHAM.png" loading="lazy" alt="Battle Hamster">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#094</span>
+      </div>
+      <div class="meta">
+        <div class="title">Battle Hamster</div>
+        <div class="sub">1995 · Action;Fighting · HDD · <code>C:\W3X\BATTHAM</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="dr. drago&#x27;s madcap chase" data-genre="board / party game;strategy" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/095_DRDRAGOS.png', '#095 Dr. Drago&#x27;s Madcap Chase (1995) — 800x600 · CD-ROM')">
+        <img src="screenshots/095_DRDRAGOS.png" loading="lazy" alt="Dr. Drago&#x27;s Madcap Chase">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#095</span>
+      </div>
+      <div class="meta">
+        <div class="title">Dr. Drago&#x27;s Madcap Chase</div>
+        <div class="sub">1995 · Board / Party Game;Strategy · CD-ROM · <code>C:\W3X\DRDRAGOS</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="the adventures of batman &amp; robin cartoon maker" data-genre="creativity" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/096_ABRCM.png', '#096 The Adventures of Batman &amp; Robin Cartoon Maker (1995) — 640x480 · CD-ROM')">
+        <img src="screenshots/096_ABRCM.png" loading="lazy" alt="The Adventures of Batman &amp; Robin Cartoon Maker">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#096</span>
+      </div>
+      <div class="meta">
+        <div class="title">The Adventures of Batman &amp; Robin Cartoon Maker</div>
+        <div class="sub">1995 · Creativity · CD-ROM · <code>C:\W3X\ABRCM</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="backyard soccer" data-genre="sports" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/097_BACKYARD.png', '#097 Backyard Soccer (1998) — 800x600 · CD-ROM')">
+        <img src="screenshots/097_BACKYARD.png" loading="lazy" alt="Backyard Soccer">
+        <span class="badge pass">PASS · 800x600</span>
+        <span class="badge idx">#097</span>
+      </div>
+      <div class="meta">
+        <div class="title">Backyard Soccer</div>
+        <div class="sub">1998 · Sports · CD-ROM · <code>C:\W3X\BACKYARD</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="lode runner: the legend returns" data-genre="action;platform" data-media="cd-rom">
+      <div class="thumb" onclick="openModal('screenshots/098_LRLR3X.png', '#098 Lode Runner: the Legend Returns (1994) — 640x480 · CD-ROM')">
+        <img src="screenshots/098_LRLR3X.png" loading="lazy" alt="Lode Runner: the Legend Returns">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#098</span>
+      </div>
+      <div class="meta">
+        <div class="title">Lode Runner: the Legend Returns</div>
+        <div class="sub">1994 · Action;Platform · CD-ROM · <code>C:\W3X\LRLR3X</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="bow &amp; arrow" data-genre="action;shooter" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/099_BANDA.png', '#099 Bow &amp; Arrow (1992) — 640x480 · HDD')">
+        <img src="screenshots/099_BANDA.png" loading="lazy" alt="Bow &amp; Arrow">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#099</span>
+      </div>
+      <div class="meta">
+        <div class="title">Bow &amp; Arrow</div>
+        <div class="sub">1992 · Action;Shooter · HDD · <code>C:\W3X\BANDA</code></div>
+      </div>
+    </div>
+    <div class="card" data-title="empipe" data-genre="puzzle" data-media="hdd">
+      <div class="thumb" onclick="openModal('screenshots/100_EMPIPE.png', '#100 EmPipe (1993) — 640x480 · HDD')">
+        <img src="screenshots/100_EMPIPE.png" loading="lazy" alt="EmPipe">
+        <span class="badge pass">PASS · 640x480</span>
+        <span class="badge idx">#100</span>
+      </div>
+      <div class="meta">
+        <div class="title">EmPipe</div>
+        <div class="sub">1993 · Puzzle · HDD · <code>C:\W3X\EMPIPE</code></div>
+      </div>
+    </div></div>
+<div id="modal" onclick="this.classList.remove('open')">
+  <img id="modal-img" src="">
+  <div id="modal-cap"></div>
+</div>
+<script>
+function openModal(src, cap) {
+  document.getElementById('modal-img').src = src;
+  document.getElementById('modal-cap').textContent = cap;
+  document.getElementById('modal').classList.add('open');
+}
+function filterCards() {
+  const q = document.getElementById('q').value.toLowerCase();
+  const m = document.getElementById('media').value;
+  let shown = 0;
+  for (const el of document.querySelectorAll('.card')) {
+    const ok = (!q || el.dataset.title.includes(q) || el.dataset.genre.includes(q) || el.textContent.toLowerCase().includes(q))
+            && (!m || el.dataset.media === m);
+    el.style.display = ok ? '' : 'none';
+    if (ok) shown++;
+  }
+  document.getElementById('count').textContent = 'Showing ' + shown + ' / 100';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modal').classList.remove('open'); });
+</script>
+</body>
+</html>
