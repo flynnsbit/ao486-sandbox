@@ -582,7 +582,7 @@ static void s3_exec_line(S3VGAState *s, uint16_t cmd)
     if (x & 0x800) x |= ~0xFFF;
     if (y & 0x800) y |= ~0xFFF;
 
-    bool draw = (cmd & 0x0010) != 0;
+    bool draw = ((cmd & 0x0010) != 0) && ((cmd & 0x0001) != 0);
     bool last_off = (cmd & 0x0004) != 0;
     int count = a->map_cnt + (last_off ? 0 : 1);
 
@@ -600,13 +600,13 @@ static void s3_exec_line(S3VGAState *s, uint16_t cmd)
             y += dy;
         }
     } else {
-        /* Bresenham line */
+        /* Bresenham line: 0x8AE8 = DESTY_AXSTP (axial), 0x8EE8 = DESTX_DIASTP (diagonal) */
         int incx = (cmd & 0x0020) ? 1 : -1;
         int incy = (cmd & 0x0080) ? 1 : -1;
         bool ymaj = (cmd & 0x0040) != 0;
-        int err = (int16_t)(a->err_term << 2) >> 2;
-        int axial = (int16_t)(a->destx << 2) >> 2;
-        int diag  = (int16_t)(a->desty << 2) >> 2;
+        int err   = (int16_t)(a->err_term << 2) >> 2;
+        int axial = (int16_t)(a->desty << 2) >> 2;
+        int diag  = (int16_t)(a->destx << 2) >> 2;
 
         for (int i = 0; i < count; i++) {
             if (draw) {
@@ -636,7 +636,7 @@ static void s3_exec_ssv(S3VGAState *s, uint8_t ssv)
 {
     S3AccelState *a = &s->acc;
     int len = ssv & 0x0F;
-    bool draw = ((ssv & 0x10) != 0) && ((a->cur_cmd & 0x0010) != 0);
+    bool draw = ((ssv & 0x10) != 0) && ((a->cur_cmd & 0x0001) != 0);
     int oct = (ssv >> 5) & 7;
     static const int dx_tbl[8] = {  1,  1,  0, -1, -1, -1,  0,  1 };
     static const int dy_tbl[8] = {  0, -1, -1, -1,  0,  1,  1,  1 };
@@ -657,6 +657,9 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
     S3AccelState *a = &s->acc;
     a->cur_cmd = cmd;
     a->pt_active = false;
+    if (s3_color_depth_code(s) == 3 && !(a->control1 & 0x0200)) {
+        a->control1 &= ~0x0010; /* Reset 32bpp low/high dual-write toggle (matches s3_accel.sv) */
+    }
 
     int op = (cmd >> 13) & 7;
     int incx = (cmd & 0x0020) ? 1 : -1;
@@ -852,6 +855,7 @@ static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size, bool is_mm
         case 10: val = a->control2; break;
         default: val = 0; break;
         }
+        a->read_sel = (a->read_sel + 1) & 0x0F;
         break;
     default:
         val = 0;

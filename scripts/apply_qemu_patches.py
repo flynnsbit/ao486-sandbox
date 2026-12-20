@@ -174,6 +174,7 @@ def main() -> int:
         "hw/ide/mister_imgset.c",
         "hw/ide/mister_cdda.c",
         "hw/audio/mister_mpu401.c",
+        "hw/input/mister_joystick.c",
         "hw/display/s3_vga.c",
     ):
         src = repo_root / "qemu-src" / rel
@@ -223,6 +224,14 @@ def main() -> int:
         "mister_mpu401.c",
         "system_ss.add(when: 'CONFIG_SB16', if_true: files('sb16.c'))",
         "system_ss.add(when: 'CONFIG_SB16', if_true: files('sb16.c', 'mister_mpu401.c'))",
+    )
+
+    # 3d. hw/input/meson.build (MiSTer z486 IBM PC Gameport Joystick at 0x201)
+    patch_replace(
+        qemu_dir / "hw" / "input" / "meson.build",
+        "mister_joystick.c",
+        "system_ss.add(when: 'CONFIG_PCKBD', if_true: files('pckbd.c'))",
+        "system_ss.add(when: 'CONFIG_PCKBD', if_true: files('pckbd.c', 'mister_joystick.c'))",
     )
 
     # 4. hw/ide/core.c (extern decls + 0xFA command table + ide_is_pio_out)
@@ -965,14 +974,72 @@ def main() -> int:
         )
 
     # 8c. hw/audio/sb16.c: preserve mixer[0x80] IRQ bits on MiSTer SBCTL.EXE 0xAD/0xAE writes,
-    #     couple CT1745 SBPro/SB16 volume registers (0x22/04/26/28 <-> 0x30..37), and sync CD volume to mister_cdda.
+    #     full CT1745/CT1345 mixer coupling + exact sound.v logarithmic gain LUT for Voice, FM, and CD-DA.
     sb16_c = qemu_dir / "hw" / "audio" / "sb16.c"
     patch_replace(
         sb16_c,
-        "extern void mister_cdda_set_sb_vol(",
+        "uint32_t voice_gain_l;",
+        "    int mixer_nreg;\n"
+        "    uint8_t mixer_regs[256];\n"
+        "    PortioList portio_list;",
+        "    int mixer_nreg;\n"
+        "    uint8_t mixer_regs[256];\n"
+        "    int sbp;\n"
+        "    uint32_t voice_gain_l;\n"
+        "    uint32_t voice_gain_r;\n"
+        "    PortioList portio_list;",
+    )
+    patch_replace(
+        sb16_c,
+        "extern void mister_opl3_set_sb_vol(",
         "#include \"qemu/timer.h\"\n",
         "#include \"qemu/timer.h\"\n"
-        "extern void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r);\n",
+        "extern void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r);\n"
+        "extern void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r);\n",
+    )
+    patch_replace(
+        sb16_c,
+        "static void sb16_sync_mixer_gains(",
+        "static void SB_audio_callback (void *opaque, int free);\n",
+        "static void SB_audio_callback (void *opaque, int free);\n\n"
+        "/* Exact 2 dB / 4 dB gain tables from z486_MiSTer/src/soc/sound/sound.v:496-543 */\n"
+        "static uint32_t sb16_vol5_to_gain(uint8_t vol5, int sbp)\n"
+        "{\n"
+        "    static const uint16_t sbp_lut[8] = {\n"
+        "        0x0148, 0x0A31, 0x1456, 0x2893, 0x4827, 0x725A, 0xB53C, 0xFFFF\n"
+        "    };\n"
+        "    static const uint16_t sb16_lut[32] = {\n"
+        "        0x0034, 0x0042, 0x0053, 0x0068, 0x0083, 0x00A5, 0x00CF, 0x0105,\n"
+        "        0x0148, 0x019E, 0x0209, 0x028F, 0x0339, 0x040F, 0x051C, 0x066E,\n"
+        "        0x0818, 0x0A31, 0x0CD5, 0x1027, 0x1456, 0x199A, 0x203A, 0x2893,\n"
+        "        0x3314, 0x404E, 0x50F4, 0x65EA, 0x804E, 0xA186, 0xCB59, 0xFFFF\n"
+        "    };\n"
+        "    vol5 &= 0x1F;\n"
+        "    if (vol5 == 31) {\n"
+        "        return 65536U;\n"
+        "    }\n"
+        "    return sbp ? (uint32_t)sbp_lut[(vol5 >> 1) & 7] : (uint32_t)sb16_lut[vol5];\n"
+        "}\n\n"
+        "static void sb16_sync_mixer_gains(SB16State *s)\n"
+        "{\n"
+        "    uint32_t ml = sb16_vol5_to_gain(s->mixer_regs[0x30] >> 3, s->sbp);\n"
+        "    uint32_t mr = sb16_vol5_to_gain(s->mixer_regs[0x31] >> 3, s->sbp);\n"
+        "    uint32_t vl = sb16_vol5_to_gain(s->mixer_regs[0x32] >> 3, s->sbp);\n"
+        "    uint32_t vr = sb16_vol5_to_gain(s->mixer_regs[0x33] >> 3, s->sbp);\n"
+        "    uint32_t fl = sb16_vol5_to_gain(s->mixer_regs[0x34] >> 3, s->sbp);\n"
+        "    uint32_t fr = sb16_vol5_to_gain(s->mixer_regs[0x35] >> 3, s->sbp);\n"
+        "    uint8_t cd_en = s->mixer_regs[0x3c];\n"
+        "    uint32_t cl = (cd_en & 0x04) ? sb16_vol5_to_gain(s->mixer_regs[0x36] >> 3, s->sbp) : 0U;\n"
+        "    uint32_t cr = (cd_en & 0x02) ? sb16_vol5_to_gain(s->mixer_regs[0x37] >> 3, s->sbp) : 0U;\n\n"
+        "    s->voice_gain_l = (uint32_t)(((uint64_t)vl * ml) >> 16);\n"
+        "    s->voice_gain_r = (uint32_t)(((uint64_t)vr * mr) >> 16);\n"
+        "    mister_opl3_set_sb_vol((uint32_t)(((uint64_t)fl * ml) >> 16),\n"
+        "                           (uint32_t)(((uint64_t)fr * mr) >> 16));\n"
+        "    uint32_t cdl = (uint32_t)(((uint64_t)cl * ml) >> 16);\n"
+        "    uint32_t cdr = (uint32_t)(((uint64_t)cr * mr) >> 16);\n"
+        "    mister_cdda_set_sb_vol((uint8_t)((cdl * 255U + 32768U) >> 16),\n"
+        "                           (uint8_t)((cdr * 255U + 32768U) >> 16));\n"
+        "}\n",
     )
     patch_replace(
         sb16_c,
@@ -984,13 +1051,24 @@ def main() -> int:
         "    for (i = 0x30; i < 0x48; i++) {\n"
         "        s->mixer_regs[i] = 0x20;\n"
         "    }\n"
-        "    /* Real CT1745 power-on defaults (matches z486_MiSTer sound.v) */\n"
-        "    s->mixer_regs[0x28] = 0xff;\n"
+        "    /* Real CT1745 power-on defaults (matches z486_MiSTer sound.v:339-345) */\n"
+        "    s->mixer_regs[0x04] = 0xee;\n"
+        "    s->mixer_regs[0x22] = 0xee;\n"
+        "    s->mixer_regs[0x26] = 0xee;\n"
+        "    s->mixer_regs[0x28] = 0xee;\n"
+        "    s->mixer_regs[0x2e] = 0xee;\n"
         "    s->mixer_regs[0x30] = s->mixer_regs[0x31] = 0xe8;\n"
         "    s->mixer_regs[0x32] = s->mixer_regs[0x33] = 0xe8;\n"
         "    s->mixer_regs[0x34] = s->mixer_regs[0x35] = 0xe8;\n"
         "    s->mixer_regs[0x36] = s->mixer_regs[0x37] = 0xe8;\n"
+        "    s->mixer_regs[0x38] = s->mixer_regs[0x39] = 0xe8;\n"
+        "    s->mixer_regs[0x3b] = 0xc0;\n"
         "    s->mixer_regs[0x3c] = 0x1f; /* CT1745 default: Mic/CD/Line outputs enabled */\n"
+        "    s->mixer_regs[0x44] = s->mixer_regs[0x45] = 0x80;\n"
+        "    s->mixer_regs[0x46] = s->mixer_regs[0x47] = 0x80;\n"
+        "    s->voice_gain_l = 65536U;\n"
+        "    s->voice_gain_r = 65536U;\n"
+        "    mister_opl3_set_sb_vol(65536U, 65536U);\n"
         "    mister_cdda_set_sb_vol(0xff, 0xff);\n"
         "}",
     )
@@ -999,31 +1077,34 @@ def main() -> int:
         "sb16_sync_cdda_vol(s);",
         "    s->mixer_regs[s->mixer_nreg] = val;\n}",
         "    s->mixer_regs[s->mixer_nreg] = val;\n"
-        "    /* CT1745 mixer coupling (matches z486_MiSTer sound.v:361-390) */\n"
+        "    /* CT1745 / CT1345 mixer coupling (matches z486_MiSTer sound.v:305-405) */\n"
+        "    uint8_t mapped_l = s->sbp ? (uint8_t)(((0x10 | ((val >> 4) & 0x0E) | 0x01) << 3))\n"
+        "                              : (uint8_t)((val & 0xf0) | 0x08);\n"
+        "    uint8_t mapped_r = s->sbp ? (uint8_t)(((0x10 | (val & 0x0E) | 0x01) << 3))\n"
+        "                              : (uint8_t)(((val & 0x0f) << 4) | 0x08);\n"
         "    switch (s->mixer_nreg) {\n"
         "    case 0x00:\n"
-        "        s->mixer_regs[0x30] = s->mixer_regs[0x31] = 0xe8;\n"
-        "        s->mixer_regs[0x32] = s->mixer_regs[0x33] = 0xe8;\n"
-        "        s->mixer_regs[0x34] = s->mixer_regs[0x35] = 0xe8;\n"
-        "        s->mixer_regs[0x36] = s->mixer_regs[0x37] = 0xe8;\n"
-        "        s->mixer_regs[0x3c] = 0x1f;\n"
-        "        mister_cdda_set_sb_vol(0xff, 0xff);\n"
-        "        break;\n"
+        "        reset_mixer(s);\n"
+        "        return;\n"
         "    case 0x22:\n"
-        "        s->mixer_regs[0x30] = (val & 0xf0) | 0x08;\n"
-        "        s->mixer_regs[0x31] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        s->mixer_regs[0x30] = mapped_l;\n"
+        "        s->mixer_regs[0x31] = mapped_r;\n"
         "        break;\n"
         "    case 0x04:\n"
-        "        s->mixer_regs[0x32] = (val & 0xf0) | 0x08;\n"
-        "        s->mixer_regs[0x33] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        s->mixer_regs[0x32] = mapped_l;\n"
+        "        s->mixer_regs[0x33] = mapped_r;\n"
         "        break;\n"
         "    case 0x26:\n"
-        "        s->mixer_regs[0x34] = (val & 0xf0) | 0x08;\n"
-        "        s->mixer_regs[0x35] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        s->mixer_regs[0x34] = mapped_l;\n"
+        "        s->mixer_regs[0x35] = mapped_r;\n"
         "        break;\n"
         "    case 0x28:\n"
-        "        s->mixer_regs[0x36] = (val & 0xf0) | 0x08;\n"
-        "        s->mixer_regs[0x37] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        s->mixer_regs[0x36] = mapped_l;\n"
+        "        s->mixer_regs[0x37] = mapped_r;\n"
+        "        break;\n"
+        "    case 0x2e:\n"
+        "        s->mixer_regs[0x38] = mapped_l;\n"
+        "        s->mixer_regs[0x39] = mapped_r;\n"
         "        break;\n"
         "    case 0x30: case 0x31:\n"
         "        s->mixer_regs[0x22] = (s->mixer_regs[0x30] & 0xf0) | ((s->mixer_regs[0x31] >> 4) & 0x0f);\n"
@@ -1037,25 +1118,66 @@ def main() -> int:
         "    case 0x36: case 0x37:\n"
         "        s->mixer_regs[0x28] = (s->mixer_regs[0x36] & 0xf0) | ((s->mixer_regs[0x37] >> 4) & 0x0f);\n"
         "        break;\n"
+        "    case 0x38: case 0x39:\n"
+        "        s->mixer_regs[0x2e] = (s->mixer_regs[0x38] & 0xf0) | ((s->mixer_regs[0x39] >> 4) & 0x0f);\n"
+        "        break;\n"
         "    default:\n"
         "        break;\n"
         "    }\n"
-        "    if (s->mixer_nreg == 0x28 || s->mixer_nreg == 0x36 || s->mixer_nreg == 0x37 ||\n"
-        "        s->mixer_nreg == 0x3c || s->mixer_nreg == 0x22 || s->mixer_nreg == 0x30 || s->mixer_nreg == 0x31) {\n"
-        "        uint8_t cd_en = s->mixer_regs[0x3c];\n"
-        "        uint32_t cd_l5 = (cd_en & 0x04) ? (s->mixer_regs[0x36] >> 3) : 0;\n"
-        "        uint32_t cd_r5 = (cd_en & 0x02) ? (s->mixer_regs[0x37] >> 3) : 0;\n"
-        "        uint32_t m_l5  = s->mixer_regs[0x30] ? (s->mixer_regs[0x30] >> 3) : 31;\n"
-        "        uint32_t m_r5  = s->mixer_regs[0x31] ? (s->mixer_regs[0x31] >> 3) : 31;\n"
-        "        /* sb16_sync_cdda_vol(s); — CT1745 5-bit volume: 31 (0xF8) = 0 dB unity gain */\n"
-        "        mister_cdda_set_sb_vol((uint8_t)((cd_l5 * m_l5 * 255U + 480U) / (31U * 31U)),\n"
-        "                               (uint8_t)((cd_r5 * m_r5 * 255U + 480U) / (31U * 31U)));\n"
+        "    if (s->mixer_nreg == 0x04 || s->mixer_nreg == 0x22 || s->mixer_nreg == 0x26 ||\n"
+        "        s->mixer_nreg == 0x28 || (s->mixer_nreg >= 0x30 && s->mixer_nreg <= 0x37) ||\n"
+        "        s->mixer_nreg == 0x3c) {\n"
+        "        /* sb16_sync_cdda_vol(s); — sync Voice, FM, and CD-DA via exact sound.v gain LUT */\n"
+        "        sb16_sync_mixer_gains(s);\n"
         "    }\n"
         "}",
     )
     patch_replace(
         sb16_c,
-        "val == 0xad || val == 0xae",
+        "s->voice_gain_l < 65536U",
+        "        copied = k->read_memory(isa_dma, nchan, tmpbuf, dma_pos, to_copy);\n"
+        "        copied = audio_be_write(s->audio_be, s->voice, tmpbuf, copied);",
+        "        copied = k->read_memory(isa_dma, nchan, tmpbuf, dma_pos, to_copy);\n"
+        "        if (copied > 0 && (s->voice_gain_l < 65536U || s->voice_gain_r < 65536U)) {\n"
+        "            uint32_t gl = s->voice_gain_l;\n"
+        "            uint32_t gr = s->fmt_stereo ? s->voice_gain_r : s->voice_gain_l;\n"
+        "            if (s->fmt_bits == 16) {\n"
+        "                int ns = copied >> 1;\n"
+        "                if (s->fmt_signed) {\n"
+        "                    int16_t *p = (int16_t *)tmpbuf;\n"
+        "                    for (int i = 0; i < ns; i++) {\n"
+        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
+        "                        p[i] = (int16_t)(((int64_t)p[i] * g) >> 16);\n"
+        "                    }\n"
+        "                } else {\n"
+        "                    uint16_t *p = (uint16_t *)tmpbuf;\n"
+        "                    for (int i = 0; i < ns; i++) {\n"
+        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
+        "                        int32_t v = (int32_t)p[i] - 32768;\n"
+        "                        p[i] = (uint16_t)((int32_t)(((int64_t)v * g) >> 16) + 32768);\n"
+        "                    }\n"
+        "                }\n"
+        "            } else {\n"
+        "                if (s->fmt_signed) {\n"
+        "                    int8_t *p = (int8_t *)tmpbuf;\n"
+        "                    for (int i = 0; i < copied; i++) {\n"
+        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
+        "                        p[i] = (int8_t)(((int32_t)p[i] * (int32_t)g) >> 16);\n"
+        "                    }\n"
+        "                } else {\n"
+        "                    for (int i = 0; i < copied; i++) {\n"
+        "                        uint32_t g = (s->fmt_stereo && (i & 1)) ? gr : gl;\n"
+        "                        int32_t v = (int32_t)tmpbuf[i] - 128;\n"
+        "                        tmpbuf[i] = (uint8_t)((((v * (int32_t)g) >> 16) + 128) & 0xFF);\n"
+        "                    }\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        "        copied = audio_be_write(s->audio_be, s->voice, tmpbuf, copied);",
+    )
+    patch_replace(
+        sb16_c,
+        "s->sbp = 1;",
         "    case 0x80:\n"
         "        {\n"
         "            int irq = irq_of_magic (val);\n"
@@ -1068,8 +1190,15 @@ def main() -> int:
         "    case 0x80:\n"
         "        {\n"
         "            /* MiSTer z486/AO486 SBCTL.EXE writes 0xAD (SBPro) / 0xAE (SB16) to 0x80;\n"
-        "             * matching sound.v:280-282, do not clobber mixer_regs[0x80] IRQ bits. */\n"
-        "            if (val == 0xad || val == 0xae) {\n"
+        "             * matching sound.v:280-282, switch sbp mode without clobbering IRQ bits. */\n"
+        "            if (val == 0xad) {\n"
+        "                s->sbp = 1;\n"
+        "                sb16_sync_mixer_gains(s);\n"
+        "                return;\n"
+        "            }\n"
+        "            if (val == 0xae) {\n"
+        "                s->sbp = 0;\n"
+        "                sb16_sync_mixer_gains(s);\n"
         "                return;\n"
         "            }\n"
         "            int irq = irq_of_magic (val);\n"
@@ -1097,7 +1226,7 @@ def main() -> int:
         "YM3812UpdateStereo(",
         "void YM3812UpdateOne(FM_OPL *OPL, int16_t *buffer, int length);",
         "void YM3812UpdateOne(FM_OPL *OPL, int16_t *buffer, int length);\n"
-        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode);",
+        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode, uint8_t conn4op);",
     )
     patch_replace(
         fmopl_c,
@@ -1150,13 +1279,58 @@ def main() -> int:
         fmopl_c,
         "void YM3812UpdateStereo(",
         "/* ---------- reset one of chip ---------- */",
-        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode)\n"
+        "static inline int32_t OPL_CALC_CH4(OPL_CH *CH_A, OPL_CH *CH_B)\n"
+        "{\n"
+        "\tint32_t op0 = 0, op1 = 0, op2 = 0, op3 = 0;\n"
+        "\tuint32_t env;\n"
+        "\tOPL_SLOT *s0 = &CH_A->SLOT[SLOT1];\n"
+        "\tOPL_SLOT *s1 = &CH_A->SLOT[SLOT2];\n"
+        "\tOPL_SLOT *s2 = &CH_B->SLOT[SLOT1];\n"
+        "\tOPL_SLOT *s3 = &CH_B->SLOT[SLOT2];\n"
+        "\tint alg = ((CH_A->CON & 1) << 1) | (CH_B->CON & 1);\n"
+        "\tenv = OPL_CALC_SLOT(s0);\n"
+        "\tif (env < EG_ENT - 1) {\n"
+        "\t\ts0->Cnt += s0->vib ? (s0->Incr * vib / VIB_RATE) : s0->Incr;\n"
+        "\t\tif (CH_A->FB) {\n"
+        "\t\t\tint fb = (CH_A->op1_out[0] + CH_A->op1_out[1]) >> CH_A->FB;\n"
+        "\t\t\tCH_A->op1_out[1] = CH_A->op1_out[0];\n"
+        "\t\t\top0 = CH_A->op1_out[0] = OP_OUT(s0, env, fb);\n"
+        "\t\t} else {\n"
+        "\t\t\top0 = OP_OUT(s0, env, 0);\n"
+        "\t\t}\n"
+        "\t} else {\n"
+        "\t\tCH_A->op1_out[1] = CH_A->op1_out[0];\n"
+        "\t\tCH_A->op1_out[0] = 0;\n"
+        "\t}\n"
+        "\tenv = OPL_CALC_SLOT(s1);\n"
+        "\tif (env < EG_ENT - 1) {\n"
+        "\t\ts1->Cnt += s1->vib ? (s1->Incr * vib / VIB_RATE) : s1->Incr;\n"
+        "\t\top1 = OP_OUT(s1, env, (alg == 0 || alg == 1) ? op0 : 0);\n"
+        "\t}\n"
+        "\tenv = OPL_CALC_SLOT(s2);\n"
+        "\tif (env < EG_ENT - 1) {\n"
+        "\t\ts2->Cnt += s2->vib ? (s2->Incr * vib / VIB_RATE) : s2->Incr;\n"
+        "\t\top2 = OP_OUT(s2, env, (alg == 0 || alg == 2 || alg == 3) ? op1 : 0);\n"
+        "\t}\n"
+        "\tenv = OPL_CALC_SLOT(s3);\n"
+        "\tif (env < EG_ENT - 1) {\n"
+        "\t\ts3->Cnt += s3->vib ? (s3->Incr * vib / VIB_RATE) : s3->Incr;\n"
+        "\t\top3 = OP_OUT(s3, env, (alg == 3) ? 0 : op2);\n"
+        "\t}\n"
+        "\tswitch (alg) {\n"
+        "\tcase 0: return op3;\n"
+        "\tcase 1: return op1 + op3;\n"
+        "\tcase 2: return op0 + op3;\n"
+        "\tdefault: return op0 + op2 + op3;\n"
+        "\t}\n"
+        "}\n\n"
+        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode, uint8_t conn4op)\n"
         "{\n"
         "\tint i;\n"
         "\tuint32_t amsCnt = OPL->amsCnt;\n"
         "\tuint32_t vibCnt = OPL->vibCnt;\n"
         "\tuint8_t rhythm = OPL->rhythm & 0x20;\n"
-        "\tOPL_CH *CH, *R_CH;\n"
+        "\tint n_fm = rhythm ? 6 : 9;\n"
         "\tif ((void *)OPL != cur_chip) {\n"
         "\t\tcur_chip = (void *)OPL;\n"
         "\t\tS_CH = OPL->P_CH;\n"
@@ -1170,16 +1344,23 @@ def main() -> int:
         "\t\tams_table = OPL->ams_table;\n"
         "\t\tvib_table = OPL->vib_table;\n"
         "\t}\n"
-        "\tR_CH = rhythm ? &S_CH[6] : E_CH;\n"
         "\tfor (i = 0; i < length; i++) {\n"
         "\t\tint32_t out_l = 0, out_r = 0;\n"
         "\t\tams = ams_table[(amsCnt += amsIncr) >> AMS_SHIFT];\n"
         "\t\tvib = vib_table[(vibCnt += vibIncr) >> VIB_SHIFT];\n"
-        "\t\tfor (CH = S_CH; CH < R_CH; CH++) {\n"
-        "\t\t\toutd[0] = 0;\n"
-        "\t\t\tOPL_CALC_CH(CH);\n"
-        "\t\t\tif (!opl3_mode || (CH->pan & 1)) { out_l += outd[0]; }\n"
-        "\t\t\tif (!opl3_mode || (CH->pan & 2)) { out_r += outd[0]; }\n"
+        "\t\tfor (int c = 0; c < n_fm; c++) {\n"
+        "\t\t\tOPL_CH *CH = &S_CH[c];\n"
+        "\t\t\tif (opl3_mode && c >= 3 && c <= 5 && (conn4op & (1U << (c - 3)))) { continue; }\n"
+        "\t\t\tint32_t ch_out;\n"
+        "\t\t\tif (opl3_mode && c < 3 && (conn4op & (1U << c))) {\n"
+        "\t\t\t\tch_out = OPL_CALC_CH4(CH, &S_CH[c + 3]);\n"
+        "\t\t\t} else {\n"
+        "\t\t\t\toutd[0] = 0;\n"
+        "\t\t\t\tOPL_CALC_CH(CH);\n"
+        "\t\t\t\tch_out = outd[0];\n"
+        "\t\t\t}\n"
+        "\t\t\tif (!opl3_mode || (CH->pan & 1)) { out_l += ch_out; }\n"
+        "\t\t\tif (!opl3_mode || (CH->pan & 2)) { out_r += ch_out; }\n"
         "\t\t}\n"
         "\t\tif (rhythm) {\n"
         "\t\t\toutd[0] = 0;\n"
@@ -1210,15 +1391,25 @@ def main() -> int:
         "    SWVoiceOut *voice;\n"
         "    int left, pos, samples;\n"
         "    FM_OPL *opl;\n"
-        "    PortioList port_list;",
+        "    PortioList port_list;\n};",
         "    int16_t *mixbuf;\n"
         "    int16_t *mixbuf2;\n"
         "    SWVoiceOut *voice;\n"
         "    int left, pos, samples;\n"
         "    FM_OPL *opl[2];\n"
-        "    uint8_t bank1_addr;\n"
+        "    uint8_t bank_addr[2];\n"
+        "    uint8_t conn4op;\n"
         "    bool opl3_mode;\n"
-        "    PortioList port_list;",
+        "    PortioList port_list;\n"
+        "};\n\n"
+        "static uint32_t opl3_sb_gain_l = 65536;\n"
+        "static uint32_t opl3_sb_gain_r = 65536;\n"
+        "void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r);\n"
+        "void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r)\n"
+        "{\n"
+        "    opl3_sb_gain_l = gain_l;\n"
+        "    opl3_sb_gain_r = gain_r;\n"
+        "}",
     )
     patch_replace(
         adlib_c,
@@ -1255,15 +1446,40 @@ def main() -> int:
         "    adlib_kill_timers (s);\n\n"
         "    if (bank == 1) {\n"
         "        if (a == 0) {\n"
-        "            s->bank1_addr = (uint8_t)val;\n"
+        "            s->bank_addr[1] = (uint8_t)val;\n"
         "            OPLWrite(s->opl[1], 0, val);\n"
-        "        } else if (s->bank1_addr == 0x05) {\n"
+        "        } else if (s->bank_addr[1] == 0x05) {\n"
         "            s->opl3_mode = (val & 1) != 0;\n"
-        "        } else if (s->bank1_addr != 0x04) {\n"
+        "        } else if (s->bank_addr[1] == 0x04) {\n"
+        "            s->conn4op = (uint8_t)(val & 0x3F);\n"
+        "        } else {\n"
+        "            uint8_t reg = s->bank_addr[1];\n"
         "            OPLWrite(s->opl[1], 1, val);\n"
+        "            if (s->opl3_mode && ((reg >= 0xA0 && reg <= 0xA2) || (reg >= 0xB0 && reg <= 0xB2))) {\n"
+        "                int ch = reg & 0x03;\n"
+        "                if ((s->conn4op >> 3) & (1U << ch)) {\n"
+        "                    OPLWrite(s->opl[1], 0, reg + 3);\n"
+        "                    OPLWrite(s->opl[1], 1, val);\n"
+        "                    OPLWrite(s->opl[1], 0, reg);\n"
+        "                }\n"
+        "            }\n"
         "        }\n"
         "    } else {\n"
-        "        OPLWrite(s->opl[0], a, val);\n"
+        "        if (a == 0) {\n"
+        "            s->bank_addr[0] = (uint8_t)val;\n"
+        "            OPLWrite(s->opl[0], 0, val);\n"
+        "        } else {\n"
+        "            uint8_t reg = s->bank_addr[0];\n"
+        "            OPLWrite(s->opl[0], 1, val);\n"
+        "            if (s->opl3_mode && ((reg >= 0xA0 && reg <= 0xA2) || (reg >= 0xB0 && reg <= 0xB2))) {\n"
+        "                int ch = reg & 0x03;\n"
+        "                if (s->conn4op & (1U << ch)) {\n"
+        "                    OPLWrite(s->opl[0], 0, reg + 3);\n"
+        "                    OPLWrite(s->opl[0], 1, val);\n"
+        "                    OPLWrite(s->opl[0], 0, reg);\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
         "    }\n"
         "}\n\n"
         "static uint32_t adlib_read(void *opaque, uint32_t nport)\n"
@@ -1276,13 +1492,15 @@ def main() -> int:
     )
     patch_replace(
         adlib_c,
-        "YM3812UpdateStereo (s->opl[1], s->mixbuf2, samples, s->opl3_mode);",
+        "YM3812UpdateStereo (s->opl[1],",
         "    YM3812UpdateOne (s->opl, s->mixbuf + s->pos, samples);",
-        "    YM3812UpdateStereo (s->opl[0], s->mixbuf + (s->pos * 2), samples, s->opl3_mode);\n"
+        "    YM3812UpdateStereo (s->opl[0], s->mixbuf + (s->pos * 2), samples, s->opl3_mode, s->conn4op & 0x07);\n"
         "    if (s->opl[1] && s->mixbuf2) {\n"
-        "        YM3812UpdateStereo (s->opl[1], s->mixbuf2, samples, s->opl3_mode);\n"
+        "        YM3812UpdateStereo (s->opl[1], s->mixbuf2, samples, s->opl3_mode, (s->conn4op >> 3) & 0x07);\n"
         "        for (int i = 0; i < samples * 2; i++) {\n"
         "            int32_t sum = (int32_t)s->mixbuf[s->pos * 2 + i] + (int32_t)s->mixbuf2[i];\n"
+        "            uint32_t g = (i & 1) ? opl3_sb_gain_r : opl3_sb_gain_l;\n"
+        "            if (g < 65536U) { sum = (int32_t)(((int64_t)sum * (int64_t)g) >> 16); }\n"
         "            if (sum > 32767) sum = 32767;\n"
         "            else if (sum < -32768) sum = -32768;\n"
         "            s->mixbuf[s->pos * 2 + i] = (int16_t)sum;\n"

@@ -545,6 +545,8 @@ class QmpVm:
                 "adlib,audiodev=snd0",
                 "-device",
                 "mister-mpu401",
+                "-device",
+                "mister-joystick",
                 "-display",
                 "cocoa,zoom-to-fit=on",
             ]
@@ -560,6 +562,8 @@ class QmpVm:
             "adlib,audiodev=snd0",
             "-device",
             "mister-mpu401",
+            "-device",
+            "mister-joystick",
             "-display",
             "none",
             "-qmp",

@@ -274,6 +274,35 @@ def build_hwprobe_com() -> bytes:
     ser_puts("s_s3_poly")
     a.emit(0x58); ser_hex16_ax(); ser_nl()
 
+    # 8514/A Bresenham line: (30,220) -> (34,222) (dx=4, dy=2 -> axstp=2*dy=4, diastp=2*(dy-dx)=-4, err=2*dy-dx=0)
+    # Proves DESTY_AXSTP (0x8AE8) & DESTX_DIASTP (0x8EE8) are NOT swapped! Midpoint (32,221) must be 0x3C!
+    a.mov_dx(0xA6E8); a.mov_ax(0x003C); a.out_dx_ax()
+    a.mov_dx(0x86E8); a.mov_ax(30); a.out_dx_ax()      # curx = 30
+    a.mov_dx(0x82E8); a.mov_ax(220); a.out_dx_ax()     # cury = 220
+    a.mov_dx(0x8AE8); a.mov_ax(4); a.out_dx_ax()       # DESTY_AXSTP = +4
+    a.mov_dx(0x8EE8); a.mov_ax(0x3FFC); a.out_dx_ax()  # DESTX_DIASTP = -4 (14-bit signed)
+    a.mov_dx(0x92E8); a.mov_ax(0); a.out_dx_ax()       # ERR_TERM = 0
+    a.mov_dx(0x96E8); a.mov_ax(4); a.out_dx_ax()       # MAP_CNT = 4
+    a.mov_dx(0x9AE8); a.mov_ax(0x20B3); a.out_dx_ax()  # CMD_LINE Bresenham (+x, +y, x-major, draw, wr)
+    # Read pixel at (32, 221) via PIX_TRANS -> must be 0x3C!
+    a.mov_dx(0x86E8); a.mov_ax(32); a.out_dx_ax()
+    a.mov_dx(0x82E8); a.mov_ax(221); a.out_dx_ax()
+    a.mov_dx(0x96E8); a.mov_ax(0); a.out_dx_ax()
+    a.mov_dx(0xBEE8); a.mov_ax(0x0000); a.out_dx_ax()
+    a.mov_dx(0x9AE8); a.mov_ax(0x41B2); a.out_dx_ax()
+    a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)
+    ser_puts("s_s3_line")
+    a.emit(0x58); ser_hex8_al(); ser_nl()
+
+    # 8514/A 0xBEE8 read_sel auto-increment: select read_sel=3 (clip_y2=479=0x01DF), then read twice -> 0x01DF then clip_x2=639=0x027F!
+    a.mov_dx(0xBEE8); a.mov_ax(0xF003); a.out_dx_ax()
+    a.mov_dx(0xBEE8); a.in_ax_dx(); a.emit(0x50)       # clip_y2 (0x01DF)
+    a.mov_dx(0xBEE8); a.in_ax_dx(); a.emit(0x50)       # clip_x2 (0x027F) via auto-increment!
+    ser_puts("s_s3_autoinc")
+    a.emit(0x5B); a.emit(0x58)
+    ser_hex16_ax()
+    a.emit(0x89, 0xD8); ser_hex16_ax(); ser_nl()
+
     a.mov_dx(0x4AE8); a.mov_ax(0x0000); a.out_dx_ax()
 
     # --- TEST 2: SB16 CT1741 DSP + Mixer 0x80 SBCTL (0xAD/0xAE) Parity ---
@@ -316,7 +345,20 @@ def build_hwprobe_com() -> bytes:
     ser_puts("s_sb_m81")
     a.emit(0x58); ser_hex8_al(); ser_nl()
 
-    # CT1745 SBPro <-> SB16 Mixer Coupling (0x22 -> 0x30/31, 0x28 -> 0x36/37) + restore full vol
+    # Still in SBPro mode (0xAD): 0x22=0xAA -> 0x30/31=0xD8, 0x28=0xCC -> 0x36/37=0xE8 (sound.v:305!)
+    out8(0x224, 0x22); out8(0x225, 0xAA)
+    out8(0x224, 0x30); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x31); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x28); out8(0x225, 0xCC)
+    out8(0x224, 0x36); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x37); in8(0x225); a.emit(0x50)
+    ser_puts("s_sbp_couple")
+    a.emit(0x5B); a.emit(0x59); a.emit(0x5A); a.emit(0x58)
+    ser_hex8_al(); a.emit(0x88, 0xD0); ser_hex8_al()
+    a.emit(0x88, 0xC8); ser_hex8_al(); a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
+
+    # Switch back to SB16 mode (0xAE): 0x22=0xAA -> 0x30/31=0xA8, 0x28=0xCC -> 0x36/37=0xC8 (sound.v:306!)
+    out8(0x224, 0x80); out8(0x225, 0xAE)
     out8(0x224, 0x22); out8(0x225, 0xAA)
     out8(0x224, 0x30); in8(0x225); a.emit(0x50)
     out8(0x224, 0x31); in8(0x225); a.emit(0x50)
@@ -378,6 +420,29 @@ def build_hwprobe_com() -> bytes:
     opl_wr(0x38A, 0xB0, 0x31)  # Key-on, block 4
     a.mov_cx(9); a.call("wait_ticks")  # ~0.5s OPL3 Bank 1 tone
     opl_wr(0x38A, 0xB0, 0x11)  # Key-off
+
+    # Play audible 4-OPERATOR OPL3 FM tone via SB16 base ports 0x220..0x223 (Bank 0 ch0+ch3, 0x104=0x01)!
+    opl_wr(0x222, 0x05, 0x01)  # Enable OPL3 mode on 0x222/0x223
+    opl_wr(0x222, 0x04, 0x01)  # Enable 4-op mode on Bank 0 ch0+ch3
+    opl_wr(0x220, 0x20, 0x01); opl_wr(0x220, 0x40, 0x10); opl_wr(0x220, 0x60, 0xF0); opl_wr(0x220, 0x80, 0x77)
+    opl_wr(0x220, 0x23, 0x01); opl_wr(0x220, 0x43, 0x10); opl_wr(0x220, 0x63, 0xF0); opl_wr(0x220, 0x83, 0x77)
+    opl_wr(0x220, 0x28, 0x01); opl_wr(0x220, 0x48, 0x10); opl_wr(0x220, 0x68, 0xF0); opl_wr(0x220, 0x88, 0x77)
+    opl_wr(0x220, 0x2B, 0x01); opl_wr(0x220, 0x4B, 0x00); opl_wr(0x220, 0x6B, 0xF0); opl_wr(0x220, 0x8B, 0x77)
+    opl_wr(0x220, 0xC0, 0x30); opl_wr(0x220, 0xC3, 0x30)  # FM-FM 4-op stereo L+R
+    opl_wr(0x220, 0xA0, 0x98); opl_wr(0x220, 0xB0, 0x31)  # Key-on primary ch0 (auto-mirrors to ch3!)
+    a.mov_cx(5); a.call("wait_ticks")
+    opl_wr(0x220, 0xB0, 0x11)  # Key-off
+    opl_wr(0x222, 0x04, 0x00)  # Back to 2-op
+
+    # --- TEST 5b: IBM PC Gameport Joystick (0x201) ---
+    out8(0x201, 0xFF)
+    in8(0x201); a.emit(0x50)   # immediately after write: 0xFF (all 4 axes charging, 4 buttons unpressed)
+    a.mov_cx(2); a.call("wait_ticks")  # wait ~110ms >> 576us RC decay
+    in8(0x201); a.emit(0x50)   # after discharge: 0xF0 (all 4 axes discharged, 4 buttons unpressed)
+    ser_puts("s_joy")
+    a.emit(0x5B); a.emit(0x58)  # al=before, bl=after
+    ser_hex8_al()
+    a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
 
     # --- TEST 4: MPU-401 UART MIDI (0x330-0x331) ---
     in8(0x331); a.emit(0x50)
@@ -722,11 +787,15 @@ def build_hwprobe_com() -> bytes:
         ("s_s3_gpstat", "S3_GPSTAT="),
         ("s_s3_ptrd", "S3_PTRD="),
         ("s_s3_poly", "S3_POLY="),
+        ("s_s3_line", "S3_LINE="),
+        ("s_s3_autoinc", "S3_AUTOINC="),
+        ("s_joy", "JOY_201="),
         ("s_sb_rst", "SB_RST="),
         ("s_sb_ver", "SB_VER="),
         ("s_sb_m80_init", "SB_M80_INIT="),
         ("s_sb_m80_after", "SB_M80_AFTER="),
         ("s_sb_m81", "SB_M81="),
+        ("s_sbp_couple", "SBP_COUPLE="),
         ("s_sb_couple", "SB_COUPLE="),
         ("s_sb_m82", "SB_M82="),
         ("s_opl_st0", "OPL_ST0="),
@@ -899,6 +968,7 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
             "-device", "sb16,irq=7,dma=1,dma16=5,audiodev=snd0",
             "-device", "adlib,audiodev=snd0",
             "-device", "mister-mpu401",
+            "-device", "mister-joystick",
             "-serial", f"file:{ser_log}",
             "-display", "none",
             "-monitor", f"unix:{mon_sock},server,nowait",
@@ -964,12 +1034,16 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
         chk("S3 8514/A GP_STAT Idle (0x0400)", kv.get("S3_GPSTAT") == "0400", f"got={kv.get('S3_GPSTAT')}")
         chk("S3 8514/A Screen-to-CPU PIX_TRANS readback (5A5A5A5A)", kv.get("S3_PTRD") == "5A5A5A5A", f"got={kv.get('S3_PTRD')}")
         chk("S3 8514/A CMD_POLY solid scanline fill (A5A5)", kv.get("S3_POLY") == "A5A5", f"got={kv.get('S3_POLY')}")
+        chk("S3 8514/A Bresenham line DESTY_AXSTP/DESTX_DIASTP (3C)", kv.get("S3_LINE") == "3C", f"got={kv.get('S3_LINE')}")
+        chk("S3 8514/A 0xBEE8 read_sel auto-increment (01DF027F)", kv.get("S3_AUTOINC") == "01DF027F", f"got={kv.get('S3_AUTOINC')}")
+        chk("IBM PC Gameport 0x201 RC one-shot (FF -> F0)", kv.get("JOY_201") == "FFF0", f"got={kv.get('JOY_201')}")
         chk("SB16 DSP Reset (0xAA)", kv.get("SB_RST") == "AA", f"got={kv.get('SB_RST')}")
         chk("SB16 DSP Version (4.05)", kv.get("SB_VER") == "0405", f"got={kv.get('SB_VER')}")
         chk("SB16 Mixer 0x80 after SBCTL.EXE I7 T6", kv.get("SB_M80_INIT") == "04", f"got={kv.get('SB_M80_INIT')}")
         chk("SB16 Mixer 0x80 preserves IRQ7 on 0xAE/0xAD", kv.get("SB_M80_AFTER") == "04", f"got={kv.get('SB_M80_AFTER')}")
         chk("SB16 Mixer 0x81 (DMA1 + HDMA5 = 0x22)", kv.get("SB_M81") == "22", f"got={kv.get('SB_M81')}")
-        chk("SB16 CT1745 SBPro<->SB16 Mixer coupling (A8A8C8C8)", kv.get("SB_COUPLE") == "A8A8C8C8", f"got={kv.get('SB_COUPLE')}")
+        chk("SBPro 0xAD CT1345 3-bit Mixer coupling (D8D8E8E8)", kv.get("SBP_COUPLE") == "D8D8E8E8", f"got={kv.get('SBP_COUPLE')}")
+        chk("SB16 0xAE CT1745 4-bit Mixer coupling (A8A8C8C8)", kv.get("SB_COUPLE") == "A8A8C8C8", f"got={kv.get('SB_COUPLE')}")
         chk("SB16 8-bit IRQ7 status (0x82 bit0=1)", (int(kv.get("SB_M82", "0"), 16) & 1) == 1, f"got={kv.get('SB_M82')}")
         chk("OPL3 Status signature (bits 1..2 == 0)", (int(kv.get("OPL_ST0", "FF"), 16) & 0xE6) == 0x00, f"got={kv.get('OPL_ST0')}")
         chk("OPL3 Timer 1 overflow (0xC0)", (int(kv.get("OPL_ST1", "0"), 16) & 0xC0) == 0xC0, f"got={kv.get('OPL_ST1')}")
