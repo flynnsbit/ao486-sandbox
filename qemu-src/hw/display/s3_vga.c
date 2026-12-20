@@ -62,14 +62,17 @@ typedef struct S3AccelState {
     uint16_t control2;     /* MULT_MISC2 (0xD000) */
     uint8_t  read_sel;     /* READ_SEL (0xF000) */
 
-    /* Active CPU-to-screen PIX_TRANS state */
+    /* Active CPU<->screen PIX_TRANS state */
     bool     pt_active;
+    bool     pt_is_read;
     uint16_t pt_cmd;
     int32_t  pt_x, pt_y;
     int32_t  pt_x0;
     int32_t  pt_xrem, pt_yrem;
     int32_t  pt_xstep, pt_ystep;
     bool     pt_mono;
+    bool     pt_half;
+    uint16_t pt_lo16;
 } S3AccelState;
 
 struct S3VGAState {
@@ -464,9 +467,85 @@ static void s3_pix_trans_unit(S3VGAState *s, uint32_t uval, int unit)
                 }
             }
         } else {
-            s3_pt_emit_pixel(s, uval, true);
+            if (unit == 2) {
+                /* 32bpp over 16-bit I/O bus: combine low16 + high16 into one 32-bit pixel */
+                if (!a->pt_half) {
+                    a->pt_lo16 = (uint16_t)(uval & 0xFFFF);
+                    a->pt_half = true;
+                } else {
+                    a->pt_half = false;
+                    s3_pt_emit_pixel(s, ((uval & 0xFFFF) << 16) | a->pt_lo16, true);
+                }
+            } else {
+                a->pt_half = false;
+                s3_pt_emit_pixel(s, uval, true);
+            }
         }
     }
+}
+
+static uint32_t s3_pt_read_next_px(S3VGAState *s, int bpp, bool *row_ended)
+{
+    S3AccelState *a = &s->acc;
+    if (!a->pt_active || !a->pt_is_read) {
+        return 0;
+    }
+    uint32_t dmask = s3_depth_mask(s);
+    uint32_t px = s3_vram_read_px(s, a->pt_x & 0x7FF, a->pt_y & 0x7FF, bpp) & dmask;
+    if (a->pt_xrem == 0) {
+        *row_ended = true;
+        a->pt_x = a->pt_x0;
+        a->pt_xrem = a->map_cnt;
+        a->pt_y += a->pt_ystep;
+        if (a->pt_yrem == 0) {
+            a->pt_active = false;
+            a->pt_is_read = false;
+            a->curx = a->pt_x0 & 0x0FFF;
+            a->cury = a->pt_y & 0x0FFF;
+        } else {
+            a->pt_yrem--;
+        }
+    } else {
+        a->pt_x += a->pt_xstep;
+        a->pt_xrem--;
+    }
+    return px;
+}
+
+static uint32_t s3_pix_trans_read(S3VGAState *s, int bytes)
+{
+    S3AccelState *a = &s->acc;
+    if (!a->pt_active || !a->pt_is_read) {
+        return 0;
+    }
+    int bpp = s3_bpp_bytes(s);
+    uint32_t out = 0;
+    bool row_ended = false;
+    if (bpp == 1) {
+        for (int i = 0; i < bytes && a->pt_active && !row_ended; i++) {
+            out |= (s3_pt_read_next_px(s, 1, &row_ended) & 0xFF) << (i * 8);
+        }
+    } else if (bpp == 2) {
+        int count = (bytes >= 4) ? 2 : 1;
+        for (int i = 0; i < count && a->pt_active && !row_ended; i++) {
+            out |= (s3_pt_read_next_px(s, 2, &row_ended) & 0xFFFF) << (i * 16);
+        }
+    } else {
+        if (bytes == 2) {
+            if (!a->pt_half) {
+                uint32_t px = s3_pt_read_next_px(s, 4, &row_ended);
+                a->pt_lo16 = (uint16_t)(px >> 16);
+                a->pt_half = true;
+                out = px & 0xFFFF;
+            } else {
+                a->pt_half = false;
+                out = a->pt_lo16;
+            }
+        } else {
+            out = s3_pt_read_next_px(s, 4, &row_ended);
+        }
+    }
+    return out;
 }
 
 static void s3_pix_trans_write(S3VGAState *s, uint32_t val, int bytes)
@@ -595,16 +674,18 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
 
     case 2: /* CMD_RECT (0x4000) */
         if (wait_cpu) {
-            a->pt_active = true;
-            a->pt_cmd    = cmd;
-            a->pt_x0     = a->curx;
-            a->pt_x      = a->curx;
-            a->pt_y      = a->cury;
-            a->pt_xrem   = a->map_cnt;
-            a->pt_yrem   = a->mip_cnt;
-            a->pt_xstep  = incx;
-            a->pt_ystep  = incy;
-            a->pt_mono   = (mix_sel == 2);
+            a->pt_active  = true;
+            a->pt_is_read = (cmd & 0x0001) == 0;
+            a->pt_cmd     = cmd;
+            a->pt_x0      = a->curx;
+            a->pt_x       = a->curx;
+            a->pt_y       = a->cury;
+            a->pt_xrem    = a->map_cnt;
+            a->pt_yrem    = a->mip_cnt;
+            a->pt_xstep   = incx;
+            a->pt_ystep   = incy;
+            a->pt_mono    = (mix_sel == 2);
+            a->pt_half    = false;
         } else {
             int rw = (a->map_cnt != 0 && (cmd & 0x0004)) ? a->map_cnt : w;
             int y = a->cury;
@@ -625,12 +706,31 @@ static void s3_exec_cmd(S3VGAState *s, uint16_t cmd)
         }
         break;
 
-    case 3: /* CMD_POLY (0x6000) — Polygon Fill endpoint tracking (matches z486 s3_accel.sv) */
-        if (a->cury <= (a->desty & 0x0FFF)) {
-            a->curx = a->destx & 0x0FFF;
-            a->cury = a->desty & 0x0FFF;
+    case 3: /* CMD_POLY (0x6000) — S3 Polygon / Trapezoid Solid Scanline Fill */
+    {
+        int x1 = a->curx & 0x0FFF;
+        int y1 = a->cury & 0x0FFF;
+        int x2 = a->destx & 0x0FFF;
+        int y2 = a->desty & 0x0FFF;
+        if (y1 <= y2) {
+            int dy = y2 - y1;
+            int xl = x1;
+            for (int y = y1; y <= y2; y++) {
+                int xr = (dy > 0) ? (x1 + ((x2 - x1) * (y - y1)) / dy) : x2;
+                int lo = MIN(xl, xr);
+                int hi = MAX(xl, xr);
+                if (draw) {
+                    for (int x = lo; x <= hi; x++) {
+                        s3_plot_pixel(s, x, y, a->forecolor, true, false, 0);
+                    }
+                }
+                xl = xr;
+            }
+            a->curx = x2 & 0x0FFF;
+            a->cury = y2 & 0x0FFF;
         }
         break;
+    }
 
     case 6: /* CMD_BITBLT (0xC000) */
     {
@@ -714,9 +814,15 @@ static uint32_t s3_set_dual_reg(S3VGAState *s, uint32_t cur, uint32_t val, int s
     return (cur & ~0xFFFFU) | (val & 0xFFFF);
 }
 
-static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size)
+static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size, bool is_mmio)
 {
     S3AccelState *a = &s->acc;
+
+    /* Screen-to-CPU PIX_TRANS reads: 0x0000..0x7FFF (MMIO only!) or 0xE2E8/0xE2EA */
+    if ((is_mmio && addr < 0x8000) || (addr & 0xFFFC) == 0xE2E8) {
+        return s3_pix_trans_read(s, size);
+    }
+
     uint16_t base = addr & 0xFFFC;
     uint32_t val = 0;
 
@@ -758,12 +864,12 @@ static uint32_t s3_accel_read(S3VGAState *s, uint16_t addr, int size)
     return val;
 }
 
-static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size)
+static void s3_accel_write(S3VGAState *s, uint16_t addr, uint32_t val, int size, bool is_mmio)
 {
     S3AccelState *a = &s->acc;
 
-    /* PIX_TRANS: 0x0000..0x7FFF in MMIO, or 0xE2E8/0xE2EA I/O & MMIO */
-    if (addr < 0x8000 || (addr & 0xFFFC) == 0xE2E8) {
+    /* PIX_TRANS: 0x0000..0x7FFF in MMIO only, or 0xE2E8/0xE2EA I/O & MMIO */
+    if ((is_mmio && addr < 0x8000) || (addr & 0xFFFC) == 0xE2E8) {
         s3_pix_trans_write(s, val, size);
         return;
     }
@@ -1307,13 +1413,13 @@ typedef struct S3PortOpaque {
 static uint64_t s3_8514_io_read(void *opaque, hwaddr addr, unsigned size)
 {
     S3PortOpaque *po = opaque;
-    return s3_accel_read(po->s, po->base + (uint16_t)addr, (int)size);
+    return s3_accel_read(po->s, po->base + (uint16_t)addr, (int)size, false);
 }
 
 static void s3_8514_io_write(void *opaque, hwaddr addr, uint64_t val, unsigned size)
 {
     S3PortOpaque *po = opaque;
-    s3_accel_write(po->s, po->base + (uint16_t)addr, (uint32_t)val, (int)size);
+    s3_accel_write(po->s, po->base + (uint16_t)addr, (uint32_t)val, (int)size, false);
 }
 
 static const MemoryRegionOps s3_8514_io_ops = {
@@ -1328,13 +1434,13 @@ static const MemoryRegionOps s3_8514_io_ops = {
 static uint64_t s3_new_mmio_read(void *opaque, hwaddr addr, unsigned size)
 {
     S3VGAState *s = opaque;
-    return s3_accel_read(s, (uint16_t)addr, (int)size);
+    return s3_accel_read(s, (uint16_t)addr, (int)size, true);
 }
 
 static void s3_new_mmio_write(void *opaque, hwaddr addr, uint64_t val, unsigned size)
 {
     S3VGAState *s = opaque;
-    s3_accel_write(s, (uint16_t)addr, (uint32_t)val, (int)size);
+    s3_accel_write(s, (uint16_t)addr, (uint32_t)val, (int)size, true);
 }
 
 static const MemoryRegionOps s3_new_mmio_ops = {
@@ -1363,7 +1469,7 @@ static uint64_t s3_legacy_mem_read(void *opaque, hwaddr addr, unsigned size)
     VGACommonState *v = &s->vga;
 
     if (addr < 0x10000 && s3_mmio_en(s)) {
-        return s3_accel_read(s, (uint16_t)addr, (int)size);
+        return s3_accel_read(s, (uint16_t)addr, (int)size, true);
     }
 
     if (addr < 0x10000 && s3_banked_mem_active(s)) {
@@ -1389,7 +1495,7 @@ static void s3_legacy_mem_write(void *opaque, hwaddr addr, uint64_t val, unsigne
     VGACommonState *v = &s->vga;
 
     if (addr < 0x10000 && s3_mmio_en(s)) {
-        s3_accel_write(s, (uint16_t)addr, (uint32_t)val, (int)size);
+        s3_accel_write(s, (uint16_t)addr, (uint32_t)val, (int)size, true);
         return;
     }
 

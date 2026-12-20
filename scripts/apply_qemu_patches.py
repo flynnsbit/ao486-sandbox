@@ -316,6 +316,8 @@ def main() -> int:
         "extern int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);\n"
         "extern int bdrv_cue_read_toc_raw(BlockDriverState *bs, uint8_t *buf, int msf, int session_num);\n"
         "extern int bdrv_cue_get_last_track(BlockDriverState *bs);\n"
+        "extern uint32_t bdrv_cue_get_leadout_lba(BlockDriverState *bs);\n"
+        "extern ssize_t bdrv_cue_read_raw_sector(BlockDriverState *bs, uint32_t lba, uint8_t *buf_2352);\n"
         "extern void mister_cdda_stop(IDEState *s);\n"
         "extern int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);\n"
         "extern void mister_cdda_play_audio(IDEState *s, uint8_t *buf);\n"
@@ -390,6 +392,77 @@ def main() -> int:
         "bdrv_cue_get_last_track(blk_bs(s->blk))",
         "    buf[6] = 1;   /* last track of last session */",
         "    buf[6] = (uint8_t)bdrv_cue_get_last_track(blk_bs(s->blk)); /* last track of last session */",
+    )
+    patch_replace(
+        atapi_path,
+        "bdrv_cue_get_leadout_lba(blk_bs(s->blk))",
+        "    lba = ldl_be_p(buf + 2);\n"
+        "    if (lba >= total_sectors || nb_sectors > total_sectors - lba) {\n"
+        "        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);\n"
+        "        return;\n"
+        "    }\n\n"
+        "    transfer_request = buf[9] & 0xf8;\n"
+        "    if (transfer_request == 0x00) {\n"
+        "        /* nothing */\n"
+        "        ide_atapi_cmd_ok(s);\n"
+        "        return;\n"
+        "    }\n\n"
+        "    /* Check validity of BCL before transferring data */\n"
+        "    if (!validate_bcl(s)) {\n"
+        "        return;\n"
+        "    }\n\n"
+        "    switch (transfer_request) {\n"
+        "    case 0x10:\n"
+        "        /* normal read */\n"
+        "        ide_atapi_cmd_read(s, lba, nb_sectors, 2048);\n"
+        "        break;\n"
+        "    case 0xf8:\n"
+        "        /* read all data */\n"
+        "        ide_atapi_cmd_read(s, lba, nb_sectors, 2352);\n"
+        "        break;",
+        "    lba = ldl_be_p(buf + 2);\n"
+        "    transfer_request = buf[9] & 0xf8;\n"
+        "    if (transfer_request == 0x00) {\n"
+        "        ide_atapi_cmd_ok(s);\n"
+        "        return;\n"
+        "    }\n"
+        "    uint32_t cue_leadout = bdrv_cue_get_leadout_lba(blk_bs(s->blk));\n"
+        "    bool want_raw_cdda = (transfer_request == 0xf8) ||\n"
+        "                         (transfer_request == 0x10 && (((buf[1] >> 2) & 7) == 1 || (cue_leadout > total_sectors && lba >= total_sectors)));\n"
+        "    uint64_t max_lba = (want_raw_cdda && cue_leadout > total_sectors) ? cue_leadout : total_sectors;\n"
+        "    if (lba >= max_lba || nb_sectors > max_lba - lba) {\n"
+        "        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_LOGICAL_BLOCK_OOR);\n"
+        "        return;\n"
+        "    }\n\n"
+        "    /* Check validity of BCL before transferring data */\n"
+        "    if (!validate_bcl(s)) {\n"
+        "        return;\n"
+        "    }\n\n"
+        "    switch (transfer_request) {\n"
+        "    case 0x10:\n"
+        "        if (!want_raw_cdda) {\n"
+        "            /* normal 2048-byte data read */\n"
+        "            ide_atapi_cmd_read(s, lba, nb_sectors, 2048);\n"
+        "            break;\n"
+        "        }\n"
+        "        /* fall through for MMC-2 CD-DA audio sector (2352B User Data) */\n"
+        "    case 0xf8:\n"
+        "        /* read raw 2352-byte data or Red Book audio sectors directly from BIN/CUE */\n"
+        "        if (cue_leadout > 0 && nb_sectors * 2352U <= (unsigned int)s->io_buffer_total_len) {\n"
+        "            bool raw_ok = true;\n"
+        "            for (unsigned int i = 0; i < nb_sectors; i++) {\n"
+        "                if (bdrv_cue_read_raw_sector(blk_bs(s->blk), lba + i, s->io_buffer + i * 2352U) != 2352) {\n"
+        "                    raw_ok = false;\n"
+        "                    break;\n"
+        "                }\n"
+        "            }\n"
+        "            if (raw_ok) {\n"
+        "                ide_atapi_cmd_reply(s, (int)(nb_sectors * 2352U), (int)(nb_sectors * 2352U));\n"
+        "                break;\n"
+        "            }\n"
+        "        }\n"
+        "        ide_atapi_cmd_read(s, lba, nb_sectors, 2352);\n"
+        "        break;",
     )
     patch_replace(
         atapi_path,
@@ -891,9 +964,97 @@ def main() -> int:
             "        [cocoaView setNeedsDisplayInRect:NSInsetRect(rect, -1, -1)];",
         )
 
-    # 8c. hw/audio/sb16.c: preserve mixer[0x80] IRQ bits on MiSTer SBCTL.EXE 0xAD/0xAE mode-select writes
+    # 8c. hw/audio/sb16.c: preserve mixer[0x80] IRQ bits on MiSTer SBCTL.EXE 0xAD/0xAE writes,
+    #     couple CT1745 SBPro/SB16 volume registers (0x22/04/26/28 <-> 0x30..37), and sync CD volume to mister_cdda.
+    sb16_c = qemu_dir / "hw" / "audio" / "sb16.c"
     patch_replace(
-        qemu_dir / "hw" / "audio" / "sb16.c",
+        sb16_c,
+        "extern void mister_cdda_set_sb_vol(",
+        "#include \"qemu/timer.h\"\n",
+        "#include \"qemu/timer.h\"\n"
+        "extern void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r);\n",
+    )
+    patch_replace(
+        sb16_c,
+        "s->mixer_regs[0x3c] = 0x1f; /* CT1745 default",
+        "    for (i = 0x30; i < 0x48; i++) {\n"
+        "        s->mixer_regs[i] = 0x20;\n"
+        "    }\n"
+        "}",
+        "    for (i = 0x30; i < 0x48; i++) {\n"
+        "        s->mixer_regs[i] = 0x20;\n"
+        "    }\n"
+        "    /* Real CT1745 power-on defaults (matches z486_MiSTer sound.v) */\n"
+        "    s->mixer_regs[0x28] = 0xff;\n"
+        "    s->mixer_regs[0x30] = s->mixer_regs[0x31] = 0xe8;\n"
+        "    s->mixer_regs[0x32] = s->mixer_regs[0x33] = 0xe8;\n"
+        "    s->mixer_regs[0x34] = s->mixer_regs[0x35] = 0xe8;\n"
+        "    s->mixer_regs[0x36] = s->mixer_regs[0x37] = 0xe8;\n"
+        "    s->mixer_regs[0x3c] = 0x1f; /* CT1745 default: Mic/CD/Line outputs enabled */\n"
+        "    mister_cdda_set_sb_vol(0xff, 0xff);\n"
+        "}",
+    )
+    patch_replace(
+        sb16_c,
+        "sb16_sync_cdda_vol(s);",
+        "    s->mixer_regs[s->mixer_nreg] = val;\n}",
+        "    s->mixer_regs[s->mixer_nreg] = val;\n"
+        "    /* CT1745 mixer coupling (matches z486_MiSTer sound.v:361-390) */\n"
+        "    switch (s->mixer_nreg) {\n"
+        "    case 0x00:\n"
+        "        s->mixer_regs[0x30] = s->mixer_regs[0x31] = 0xe8;\n"
+        "        s->mixer_regs[0x32] = s->mixer_regs[0x33] = 0xe8;\n"
+        "        s->mixer_regs[0x34] = s->mixer_regs[0x35] = 0xe8;\n"
+        "        s->mixer_regs[0x36] = s->mixer_regs[0x37] = 0xe8;\n"
+        "        s->mixer_regs[0x3c] = 0x1f;\n"
+        "        mister_cdda_set_sb_vol(0xff, 0xff);\n"
+        "        break;\n"
+        "    case 0x22:\n"
+        "        s->mixer_regs[0x30] = (val & 0xf0) | 0x08;\n"
+        "        s->mixer_regs[0x31] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        break;\n"
+        "    case 0x04:\n"
+        "        s->mixer_regs[0x32] = (val & 0xf0) | 0x08;\n"
+        "        s->mixer_regs[0x33] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        break;\n"
+        "    case 0x26:\n"
+        "        s->mixer_regs[0x34] = (val & 0xf0) | 0x08;\n"
+        "        s->mixer_regs[0x35] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        break;\n"
+        "    case 0x28:\n"
+        "        s->mixer_regs[0x36] = (val & 0xf0) | 0x08;\n"
+        "        s->mixer_regs[0x37] = ((val & 0x0f) << 4) | 0x08;\n"
+        "        break;\n"
+        "    case 0x30: case 0x31:\n"
+        "        s->mixer_regs[0x22] = (s->mixer_regs[0x30] & 0xf0) | ((s->mixer_regs[0x31] >> 4) & 0x0f);\n"
+        "        break;\n"
+        "    case 0x32: case 0x33:\n"
+        "        s->mixer_regs[0x04] = (s->mixer_regs[0x32] & 0xf0) | ((s->mixer_regs[0x33] >> 4) & 0x0f);\n"
+        "        break;\n"
+        "    case 0x34: case 0x35:\n"
+        "        s->mixer_regs[0x26] = (s->mixer_regs[0x34] & 0xf0) | ((s->mixer_regs[0x35] >> 4) & 0x0f);\n"
+        "        break;\n"
+        "    case 0x36: case 0x37:\n"
+        "        s->mixer_regs[0x28] = (s->mixer_regs[0x36] & 0xf0) | ((s->mixer_regs[0x37] >> 4) & 0x0f);\n"
+        "        break;\n"
+        "    default:\n"
+        "        break;\n"
+        "    }\n"
+        "    if (s->mixer_nreg == 0x28 || s->mixer_nreg == 0x36 || s->mixer_nreg == 0x37 ||\n"
+        "        s->mixer_nreg == 0x3c || s->mixer_nreg == 0x22 || s->mixer_nreg == 0x30 || s->mixer_nreg == 0x31) {\n"
+        "        uint8_t cd_en = s->mixer_regs[0x3c];\n"
+        "        uint32_t cd_l5 = (cd_en & 0x04) ? (s->mixer_regs[0x36] >> 3) : 0;\n"
+        "        uint32_t cd_r5 = (cd_en & 0x02) ? (s->mixer_regs[0x37] >> 3) : 0;\n"
+        "        uint32_t m_l5  = s->mixer_regs[0x30] ? (s->mixer_regs[0x30] >> 3) : 31;\n"
+        "        uint32_t m_r5  = s->mixer_regs[0x31] ? (s->mixer_regs[0x31] >> 3) : 31;\n"
+        "        /* sb16_sync_cdda_vol(s); — CT1745 5-bit volume: 31 (0xF8) = 0 dB unity gain */\n"
+        "        mister_cdda_set_sb_vol((uint8_t)((cd_l5 * m_l5 * 255U + 480U) / (31U * 31U)),\n"
+        "                               (uint8_t)((cd_r5 * m_r5 * 255U + 480U) / (31U * 31U)));\n"
+        "    }\n"
+        "}",
+    )
+    patch_replace(
+        sb16_c,
         "val == 0xad || val == 0xae",
         "    case 0x80:\n"
         "        {\n"
@@ -920,9 +1081,128 @@ def main() -> int:
         "        break;",
     )
 
-    # 8d. hw/audio/adlib.c: Dual-bank OPL3 (0x388-38B / 0x220-223) so Bank 1 writes
-    #     from Windows 3.1 sb16fm.drv and DOS OPL3 games never clobber Bank 0 voices.
+    # 8d. hw/audio/fmopl.h + fmopl.c + adlib.c: True Stereo Dual-Bank OPL3
+    #     (YMF262 waveforms 0..7 + per-channel 0xC0..0xC8 L/R stereo panning).
+    fmopl_h = qemu_dir / "hw" / "audio" / "fmopl.h"
+    fmopl_c = qemu_dir / "hw" / "audio" / "fmopl.c"
+    patch_replace(
+        fmopl_h,
+        "uint8_t pan;",
+        "\tuint8_t keyon;\t\t/* key on/off flag                     */\n} OPL_CH;",
+        "\tuint8_t keyon;\t\t/* key on/off flag                     */\n"
+        "\tuint8_t pan;\t\t/* OPL3 stereo pan: bit0=L, bit1=R     */\n} OPL_CH;",
+    )
+    patch_replace(
+        fmopl_h,
+        "YM3812UpdateStereo(",
+        "void YM3812UpdateOne(FM_OPL *OPL, int16_t *buffer, int length);",
+        "void YM3812UpdateOne(FM_OPL *OPL, int16_t *buffer, int length);\n"
+        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode);",
+    )
+    patch_replace(
+        fmopl_c,
+        "SIN_ENT*8 *sizeof(int32_t *)",
+        "\tif( (SIN_TABLE = malloc(SIN_ENT*4 *sizeof(int32_t *))) == NULL)",
+        "\tif( (SIN_TABLE = malloc(SIN_ENT*8 *sizeof(int32_t *))) == NULL)",
+    )
+    patch_replace(
+        fmopl_c,
+        "SIN_TABLE[SIN_ENT*7+s]",
+        "\t\tSIN_TABLE[SIN_ENT*3+s] = (s/(SIN_ENT/4))&1 ? &TL_TABLE[EG_ENT] : SIN_TABLE[SIN_ENT*2+s];\n\t}",
+        "\t\tSIN_TABLE[SIN_ENT*3+s] = (s/(SIN_ENT/4))&1 ? &TL_TABLE[EG_ENT] : SIN_TABLE[SIN_ENT*2+s];\n"
+        "\t\t/* YMF262 OPL3 waveforms 4..7 */\n"
+        "\t\tSIN_TABLE[SIN_ENT*4+s] = s<(SIN_ENT/2) ? SIN_TABLE[(s*2) % SIN_ENT] : &TL_TABLE[EG_ENT];\n"
+        "\t\tSIN_TABLE[SIN_ENT*5+s] = s<(SIN_ENT/2) ? SIN_TABLE[(s*2) % (SIN_ENT/2)] : &TL_TABLE[EG_ENT];\n"
+        "\t\tSIN_TABLE[SIN_ENT*6+s] = s<(SIN_ENT/2) ? &TL_TABLE[0] : &TL_TABLE[TL_MAX];\n"
+        "\t\tSIN_TABLE[SIN_ENT*7+s] = s<(SIN_ENT/2) ? &TL_TABLE[(s * (EG_ENT-1)) / (SIN_ENT/2)] : &TL_TABLE[TL_MAX + ((SIN_ENT - 1 - s) * (EG_ENT-1)) / (SIN_ENT/2)];\n"
+        "\t}",
+    )
+    patch_replace(
+        fmopl_c,
+        "CH->pan = (v >> 4) & 0x03;",
+        "\t\tCH->FB   = feedback ? (8+1) - feedback : 0;\n"
+        "\t\tCH->CON = v&1;\n"
+        "\t\tset_algorithm(CH);",
+        "\t\tCH->FB   = feedback ? (8+1) - feedback : 0;\n"
+        "\t\tCH->CON = v&1;\n"
+        "\t\tCH->pan = (v >> 4) & 0x03;\n"
+        "\t\tset_algorithm(CH);",
+    )
+    patch_replace(
+        fmopl_c,
+        "SIN_TABLE[(v&0x07)*SIN_ENT]",
+        "\t\tif(OPL->wavesel)\n"
+        "\t\t{\n"
+        "\t\t\t/* LOG(LOG_INF,(\"OPL SLOT %d wave select %d\\n\",slot,v&3)); */\n"
+        "\t\t\tCH->SLOT[slot&1].wavetable = &SIN_TABLE[(v&0x03)*SIN_ENT];\n"
+        "\t\t}",
+        "\t\tCH->SLOT[slot&1].wavetable = &SIN_TABLE[(v&0x07)*SIN_ENT];",
+    )
+    patch_replace(
+        fmopl_c,
+        "CH->pan = 0x03;",
+        "\t\tOPL_CH *CH = &OPL->P_CH[c];\n"
+        "\t\t/* OPL->P_CH[c].PAN = OPN_CENTER; */",
+        "\t\tOPL_CH *CH = &OPL->P_CH[c];\n"
+        "\t\tCH->pan = 0x03;",
+    )
+    patch_replace(
+        fmopl_c,
+        "void YM3812UpdateStereo(",
+        "/* ---------- reset one of chip ---------- */",
+        "void YM3812UpdateStereo(FM_OPL *OPL, int16_t *buffer_lr, int length, bool opl3_mode)\n"
+        "{\n"
+        "\tint i;\n"
+        "\tuint32_t amsCnt = OPL->amsCnt;\n"
+        "\tuint32_t vibCnt = OPL->vibCnt;\n"
+        "\tuint8_t rhythm = OPL->rhythm & 0x20;\n"
+        "\tOPL_CH *CH, *R_CH;\n"
+        "\tif ((void *)OPL != cur_chip) {\n"
+        "\t\tcur_chip = (void *)OPL;\n"
+        "\t\tS_CH = OPL->P_CH;\n"
+        "\t\tE_CH = &S_CH[9];\n"
+        "\t\tSLOT7_1 = &S_CH[7].SLOT[SLOT1];\n"
+        "\t\tSLOT7_2 = &S_CH[7].SLOT[SLOT2];\n"
+        "\t\tSLOT8_1 = &S_CH[8].SLOT[SLOT1];\n"
+        "\t\tSLOT8_2 = &S_CH[8].SLOT[SLOT2];\n"
+        "\t\tamsIncr = OPL->amsIncr;\n"
+        "\t\tvibIncr = OPL->vibIncr;\n"
+        "\t\tams_table = OPL->ams_table;\n"
+        "\t\tvib_table = OPL->vib_table;\n"
+        "\t}\n"
+        "\tR_CH = rhythm ? &S_CH[6] : E_CH;\n"
+        "\tfor (i = 0; i < length; i++) {\n"
+        "\t\tint32_t out_l = 0, out_r = 0;\n"
+        "\t\tams = ams_table[(amsCnt += amsIncr) >> AMS_SHIFT];\n"
+        "\t\tvib = vib_table[(vibCnt += vibIncr) >> VIB_SHIFT];\n"
+        "\t\tfor (CH = S_CH; CH < R_CH; CH++) {\n"
+        "\t\t\toutd[0] = 0;\n"
+        "\t\t\tOPL_CALC_CH(CH);\n"
+        "\t\t\tif (!opl3_mode || (CH->pan & 1)) { out_l += outd[0]; }\n"
+        "\t\t\tif (!opl3_mode || (CH->pan & 2)) { out_r += outd[0]; }\n"
+        "\t\t}\n"
+        "\t\tif (rhythm) {\n"
+        "\t\t\toutd[0] = 0;\n"
+        "\t\t\tOPL_CALC_RH(S_CH);\n"
+        "\t\t\tout_l += outd[0];\n"
+        "\t\t\tout_r += outd[0];\n"
+        "\t\t}\n"
+        "\t\tbuffer_lr[i * 2 + 0] = (int16_t)(Limit(out_l, OPL_MAXOUT, OPL_MINOUT) >> OPL_OUTSB);\n"
+        "\t\tbuffer_lr[i * 2 + 1] = (int16_t)(Limit(out_r, OPL_MAXOUT, OPL_MINOUT) >> OPL_OUTSB);\n"
+        "\t}\n"
+        "\tOPL->amsCnt = amsCnt;\n"
+        "\tOPL->vibCnt = vibCnt;\n"
+        "}\n\n"
+        "/* ---------- reset one of chip ---------- */",
+    )
+
     adlib_c = qemu_dir / "hw" / "audio" / "adlib.c"
+    patch_replace(
+        adlib_c,
+        "#define SHIFT 2",
+        "#define SHIFT 1",
+        "#define SHIFT 2",
+    )
     patch_replace(
         adlib_c,
         "FM_OPL *opl[2];",
@@ -996,16 +1276,16 @@ def main() -> int:
     )
     patch_replace(
         adlib_c,
-        "YM3812UpdateOne (s->opl[1], s->mixbuf2, samples);",
+        "YM3812UpdateStereo (s->opl[1], s->mixbuf2, samples, s->opl3_mode);",
         "    YM3812UpdateOne (s->opl, s->mixbuf + s->pos, samples);",
-        "    YM3812UpdateOne (s->opl[0], s->mixbuf + s->pos, samples);\n"
+        "    YM3812UpdateStereo (s->opl[0], s->mixbuf + (s->pos * 2), samples, s->opl3_mode);\n"
         "    if (s->opl[1] && s->mixbuf2) {\n"
-        "        YM3812UpdateOne (s->opl[1], s->mixbuf2, samples);\n"
-        "        for (int i = 0; i < samples; i++) {\n"
-        "            int32_t sum = (int32_t)s->mixbuf[s->pos + i] + (int32_t)s->mixbuf2[i];\n"
+        "        YM3812UpdateStereo (s->opl[1], s->mixbuf2, samples, s->opl3_mode);\n"
+        "        for (int i = 0; i < samples * 2; i++) {\n"
+        "            int32_t sum = (int32_t)s->mixbuf[s->pos * 2 + i] + (int32_t)s->mixbuf2[i];\n"
         "            if (sum > 32767) sum = 32767;\n"
         "            else if (sum < -32768) sum = -32768;\n"
-        "            s->mixbuf[s->pos + i] = (int16_t)sum;\n"
+        "            s->mixbuf[s->pos * 2 + i] = (int16_t)sum;\n"
         "        }\n"
         "    }",
     )

@@ -34,6 +34,7 @@ extern ssize_t bdrv_cue_read_audio_sector(BlockDriverState *bs, uint32_t lba,
                                           uint8_t *buf_2352);
 
 void mister_cdda_stop(IDEState *s);
+void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r);
 int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);
 void mister_cdda_play_audio(IDEState *s, uint8_t *buf);
 int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf, int action);
@@ -62,6 +63,9 @@ typedef struct MisterCddaState {
     /* ATAPI Mode Page 0x0E (CD-ROM Audio Control) routing & volume */
     uint8_t port_sel[4];
     uint8_t port_vol[4];
+    /* SB16 CT1745 Mixer CD volume (0..255, coupled from mixer regs 0x36/0x37 & 0x3C) */
+    uint8_t sb_vol_l;
+    uint8_t sb_vol_r;
     int mode_select_len;
 } MisterCddaState;
 
@@ -70,7 +74,18 @@ static MisterCddaState cdda = {
     .cached_lba = UINT32_MAX,
     .port_sel = { 0x01, 0x02, 0x00, 0x00 },
     .port_vol = { 0xff, 0xff, 0x00, 0x00 },
+    .sb_vol_l = 0xff,
+    .sb_vol_r = 0xff,
 };
+
+void mister_cdda_set_sb_vol(uint8_t vol_l, uint8_t vol_r)
+{
+    if (cdda.sb_vol_l != vol_l || cdda.sb_vol_r != vol_r) {
+        cdda.sb_vol_l = vol_l;
+        cdda.sb_vol_r = vol_r;
+        cdda.cached_lba = UINT32_MAX;
+    }
+}
 
 static uint32_t cdda_msf_to_lba(uint8_t m, uint8_t s, uint8_t f)
 {
@@ -108,11 +123,11 @@ static void mister_cdda_mix_sector(uint8_t *raw_2352)
 {
     uint8_t sel_l = cdda.port_sel[0] & 0x03;
     uint8_t sel_r = cdda.port_sel[1] & 0x03;
-    uint8_t vol_l = cdda.port_vol[0];
-    uint8_t vol_r = cdda.port_vol[1];
+    uint32_t eff_l = ((uint32_t)cdda.port_vol[0] * (uint32_t)cdda.sb_vol_l) / 255U;
+    uint32_t eff_r = ((uint32_t)cdda.port_vol[1] * (uint32_t)cdda.sb_vol_r) / 255U;
 
     /* Fast path: default stereo pass-through at full volume */
-    if (sel_l == 0x01 && sel_r == 0x02 && vol_l == 0xff && vol_r == 0xff) {
+    if (sel_l == 0x01 && sel_r == 0x02 && eff_l == 255U && eff_r == 255U) {
         return;
     }
 
@@ -129,7 +144,7 @@ static void mister_cdda_mix_sector(uint8_t *raw_2352)
         if (sel_l & 0x02) {
             out_l += in_r;
         }
-        out_l = (out_l * (int32_t)vol_l) / 255;
+        out_l = (out_l * (int32_t)eff_l) / 255;
 
         int32_t out_r = 0;
         if (sel_r & 0x01) {
@@ -138,7 +153,7 @@ static void mister_cdda_mix_sector(uint8_t *raw_2352)
         if (sel_r & 0x02) {
             out_r += in_r;
         }
-        out_r = (out_r * (int32_t)vol_r) / 255;
+        out_r = (out_r * (int32_t)eff_r) / 255;
 
         samples[i * 2]     = (int16_t)cpu_to_le16((uint16_t)clamp_s16(out_l));
         samples[i * 2 + 1] = (int16_t)cpu_to_le16((uint16_t)clamp_s16(out_r));

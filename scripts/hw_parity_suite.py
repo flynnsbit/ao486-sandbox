@@ -218,14 +218,62 @@ def build_hwprobe_com() -> bytes:
     a.mov_dx(0x3D5)
     a.out_dx_al()
 
-    # 8514/A ADVFUNC_CNTL (0x4AE8) = 1, read GP_STAT (0x9AE8)
+    # 8514/A ADVFUNC_CNTL (0x4AE8) = 1 -> readback 0x4AE8 + GP_STAT (0x9AE8)
     a.mov_dx(0x4AE8); a.mov_ax(0x0001); a.out_dx_ax()
+    a.mov_dx(0x4AE8); a.in_ax_dx(); a.emit(0x50)
+    ser_puts("s_s3_advfunc")
+    a.emit(0x58); ser_hex16_ax(); ser_nl()
+
     a.mov_dx(0x9AE8); a.in_ax_dx()
     a.emit(0x50)
     ser_puts("s_s3_gpstat")
     a.emit(0x58)
     ser_hex16_ax()
     ser_nl()
+
+    # 8514/A Solid Rect Fill (y=200, x=10..13, color=0x5A) + Screen-to-CPU PIX_TRANS (0xE2E8) Readback!
+    a.mov_dx(0xBEE8); a.mov_ax(0x1000); a.out_dx_ax()  # clip_y1 = 0
+    a.mov_dx(0xBEE8); a.mov_ax(0x2000); a.out_dx_ax()  # clip_x1 = 0
+    a.mov_dx(0xBEE8); a.mov_ax(0x31DF); a.out_dx_ax()  # clip_y2 = 479
+    a.mov_dx(0xBEE8); a.mov_ax(0x427F); a.out_dx_ax()  # clip_x2 = 639
+    a.mov_dx(0xBEE8); a.mov_ax(0xA000); a.out_dx_ax()  # pix_cntl = 0 (FRGD_MIX)
+    a.mov_dx(0xBAE8); a.mov_ax(0x0027); a.out_dx_ax()  # foremix = SRC_FRGD | REPLACE
+    a.mov_dx(0xAAE8); a.mov_ax(0xFFFF); a.out_dx_ax()  # writemask = all
+    a.mov_dx(0xA6E8); a.mov_ax(0x005A); a.out_dx_ax()  # forecolor = 0x5A
+    a.mov_dx(0x86E8); a.mov_ax(10); a.out_dx_ax()      # curx = 10
+    a.mov_dx(0x82E8); a.mov_ax(200); a.out_dx_ax()     # cury = 200
+    a.mov_dx(0x96E8); a.mov_ax(3); a.out_dx_ax()       # map_cnt = 3 (width 4)
+    a.mov_dx(0xBEE8); a.mov_ax(0x0001); a.out_dx_ax()  # mip_cnt = 1 (height 2)
+    a.mov_dx(0x9AE8); a.mov_ax(0x40B3); a.out_dx_ax()  # CMD_RECT solid write
+    # Now Screen-to-CPU PIX_TRANS read at (10, 200) width=4, height=1 (cmd=0x41B2: wait_cpu=1, bus16=1, rd=0)
+    a.mov_dx(0x86E8); a.mov_ax(10); a.out_dx_ax()
+    a.mov_dx(0x82E8); a.mov_ax(200); a.out_dx_ax()
+    a.mov_dx(0x96E8); a.mov_ax(3); a.out_dx_ax()
+    a.mov_dx(0xBEE8); a.mov_ax(0x0000); a.out_dx_ax()
+    a.mov_dx(0x9AE8); a.mov_ax(0x41B2); a.out_dx_ax()
+    a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)       # word 0 (pixels 10,11 -> 0x5A5A)
+    a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)       # word 1 (pixels 12,13 -> 0x5A5A)
+    ser_puts("s_s3_ptrd")
+    a.emit(0x5B); a.emit(0x58)  # ax=word0, bx=word1
+    ser_hex16_ax()
+    a.emit(0x89, 0xD8); ser_hex16_ax(); ser_nl()
+
+    # 8514/A CMD_POLY (0x60B3) solid scanline fill from (20,210) to (26,214) color=0xA5 + readback at (22,212)
+    a.mov_dx(0xA6E8); a.mov_ax(0x00A5); a.out_dx_ax()
+    a.mov_dx(0x86E8); a.mov_ax(20); a.out_dx_ax()      # curx = 20
+    a.mov_dx(0x82E8); a.mov_ax(210); a.out_dx_ax()     # cury = 210
+    a.mov_dx(0x8EE8); a.mov_ax(26); a.out_dx_ax()      # destx = 26
+    a.mov_dx(0x8AE8); a.mov_ax(214); a.out_dx_ax()     # desty = 214
+    a.mov_dx(0x9AE8); a.mov_ax(0x60B3); a.out_dx_ax()  # CMD_POLY solid fill
+    a.mov_dx(0x86E8); a.mov_ax(22); a.out_dx_ax()
+    a.mov_dx(0x82E8); a.mov_ax(212); a.out_dx_ax()
+    a.mov_dx(0x96E8); a.mov_ax(1); a.out_dx_ax()
+    a.mov_dx(0xBEE8); a.mov_ax(0x0000); a.out_dx_ax()
+    a.mov_dx(0x9AE8); a.mov_ax(0x41B2); a.out_dx_ax()
+    a.mov_dx(0xE2E8); a.in_ax_dx(); a.emit(0x50)
+    ser_puts("s_s3_poly")
+    a.emit(0x58); ser_hex16_ax(); ser_nl()
+
     a.mov_dx(0x4AE8); a.mov_ax(0x0000); a.out_dx_ax()
 
     # --- TEST 2: SB16 CT1741 DSP + Mixer 0x80 SBCTL (0xAD/0xAE) Parity ---
@@ -267,6 +315,27 @@ def build_hwprobe_com() -> bytes:
     out8(0x224, 0x81); in8(0x225); a.emit(0x50)
     ser_puts("s_sb_m81")
     a.emit(0x58); ser_hex8_al(); ser_nl()
+
+    # CT1745 SBPro <-> SB16 Mixer Coupling (0x22 -> 0x30/31, 0x28 -> 0x36/37) + restore full vol
+    out8(0x224, 0x22); out8(0x225, 0xAA)
+    out8(0x224, 0x30); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x31); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x28); out8(0x225, 0xCC)
+    out8(0x224, 0x36); in8(0x225); a.emit(0x50)
+    out8(0x224, 0x37); in8(0x225); a.emit(0x50)
+    # Restore Master & CD to max (0xFF) so CD-DA WAV stays full-scale!
+    out8(0x224, 0x22); out8(0x225, 0xFF)
+    out8(0x224, 0x28); out8(0x225, 0xFF)
+    ser_puts("s_sb_couple")
+    a.emit(0x5B)  # bl = m37
+    a.emit(0x59)  # cl = m36
+    a.emit(0x5A)  # dl = m31
+    a.emit(0x58)  # al = m30
+    ser_hex8_al()
+    a.emit(0x88, 0xD0); ser_hex8_al()
+    a.emit(0x88, 0xC8); ser_hex8_al()
+    a.emit(0x88, 0xD8); ser_hex8_al()
+    ser_nl()
 
     # DSP 0xF2 force 8-bit IRQ -> check mixer 0x82 bit 0, then ack via 0x22E
     a.mov_al(0xF2); a.call("sb_write")
@@ -428,6 +497,12 @@ def build_hwprobe_com() -> bytes:
     a.mov_si_lbl("pkt_subq0"); a.mov_cx(4); a.call("atapi_in")
     ser_puts("s_stopped")
     a.mov_si_lbl("atapi_buf"); a.emit(0x8A, 0x44, 0x01); ser_hex8_al(); ser_nl()
+
+    # 6g. ATAPI 0xBE READ CD raw 2352-byte audio sector (Track 09 LBA 96926+75 = 97001 = 0x017AE9)
+    a.mov_si_lbl("pkt_readcd")
+    a.call("atapi_readcd_16")
+    ser_puts("s_readcd")
+    a.mov_si_lbl("atapi_buf"); a.mov_cx(16); a.call("ser_hex_buf"); ser_nl()
 
     ser_puts("s_done"); ser_nl()
 
@@ -618,16 +693,41 @@ def build_hwprobe_com() -> bytes:
     a.label("aout_done")
     a.emit(0xC3)
 
+    # atapi_readcd_16: SI=12-byte 0xBE READ CD CDB -> reads full 2352B sector, saves first 16B in atapi_buf
+    a.label("atapi_readcd_16")
+    a.mov_cx(2352)
+    a.call("atapi_send_pkt")
+    a.call("atapi_wait_not_bsy")
+    a.emit(0xA8, 0x08)  # DRQ?
+    a.jcc8(0x74, "arcd_done")
+    a.mov_di_lbl("atapi_buf")
+    a.mov_dx(0x170)
+    a.mov_cx(8)  # save first 8 words (16 bytes)
+    a.label("arcd_save")
+    a.in_ax_dx(); a.emit(0xAB)
+    a.emit(0xE2, 0xFC)
+    a.mov_cx(1176 - 8)  # drain remaining 1168 words of the 2352-byte sector
+    a.label("arcd_drain")
+    a.in_ax_dx()
+    a.emit(0xE2, 0xFD)
+    a.call("atapi_wait_not_bsy")
+    a.label("arcd_done")
+    a.emit(0xC3)
+
     # =================== DATA ===================
     for lbl, txt in [
         ("s_s3_id", "S3_ID="),
         ("s_s3_cr6a", "S3_CR6A="),
+        ("s_s3_advfunc", "S3_ADVFUNC="),
         ("s_s3_gpstat", "S3_GPSTAT="),
+        ("s_s3_ptrd", "S3_PTRD="),
+        ("s_s3_poly", "S3_POLY="),
         ("s_sb_rst", "SB_RST="),
         ("s_sb_ver", "SB_VER="),
         ("s_sb_m80_init", "SB_M80_INIT="),
         ("s_sb_m80_after", "SB_M80_AFTER="),
         ("s_sb_m81", "SB_M81="),
+        ("s_sb_couple", "SB_COUPLE="),
         ("s_sb_m82", "SB_M82="),
         ("s_opl_st0", "OPL_ST0="),
         ("s_opl_st1", "OPL_ST1="),
@@ -648,6 +748,7 @@ def build_hwprobe_com() -> bytes:
         ("s_paused", "ATAPI_PAUSED="),
         ("s_resumed", "ATAPI_RESUMED="),
         ("s_stopped", "ATAPI_STOPPED="),
+        ("s_readcd", "ATAPI_READCD="),
         ("s_done", "HWPROBE_DONE=1"),
     ]:
         a.label(lbl); a.db_str(txt)
@@ -667,6 +768,8 @@ def build_hwprobe_com() -> bytes:
         "pkt_pause":    bytes([0x4B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
         "pkt_resume":   bytes([0x4B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00]),
         "pkt_stop":     bytes([0x4E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+        # 0xBE READ CD: LBA 97001 (0x00017AE9, Track 09 +1.0s), len=1, flags=0x10 (User Data = 2352B raw CD-DA)
+        "pkt_readcd":   bytes([0xBE, 0x00, 0x00, 0x01, 0x7A, 0xE9, 0x00, 0x00, 0x01, 0x10, 0x00, 0x00]),
     }
     for lbl, data in pkts.items():
         a.label(lbl); a.emit_bytes(data)
@@ -857,12 +960,16 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
 
         chk("S3 Vision864 Chip ID (CR2D/2E/30)", kv.get("S3_ID") == "88C0C0", f"got={kv.get('S3_ID')}")
         chk("S3 7-bit CR6A (non-masked 0x5F)", kv.get("S3_CR6A") == "5F", f"got={kv.get('S3_CR6A')}")
+        chk("S3 8514/A ADVFUNC_CNTL 0x4AE8 I/O R/W (0x0001)", kv.get("S3_ADVFUNC") == "0001", f"got={kv.get('S3_ADVFUNC')}")
         chk("S3 8514/A GP_STAT Idle (0x0400)", kv.get("S3_GPSTAT") == "0400", f"got={kv.get('S3_GPSTAT')}")
+        chk("S3 8514/A Screen-to-CPU PIX_TRANS readback (5A5A5A5A)", kv.get("S3_PTRD") == "5A5A5A5A", f"got={kv.get('S3_PTRD')}")
+        chk("S3 8514/A CMD_POLY solid scanline fill (A5A5)", kv.get("S3_POLY") == "A5A5", f"got={kv.get('S3_POLY')}")
         chk("SB16 DSP Reset (0xAA)", kv.get("SB_RST") == "AA", f"got={kv.get('SB_RST')}")
         chk("SB16 DSP Version (4.05)", kv.get("SB_VER") == "0405", f"got={kv.get('SB_VER')}")
         chk("SB16 Mixer 0x80 after SBCTL.EXE I7 T6", kv.get("SB_M80_INIT") == "04", f"got={kv.get('SB_M80_INIT')}")
         chk("SB16 Mixer 0x80 preserves IRQ7 on 0xAE/0xAD", kv.get("SB_M80_AFTER") == "04", f"got={kv.get('SB_M80_AFTER')}")
         chk("SB16 Mixer 0x81 (DMA1 + HDMA5 = 0x22)", kv.get("SB_M81") == "22", f"got={kv.get('SB_M81')}")
+        chk("SB16 CT1745 SBPro<->SB16 Mixer coupling (A8A8C8C8)", kv.get("SB_COUPLE") == "A8A8C8C8", f"got={kv.get('SB_COUPLE')}")
         chk("SB16 8-bit IRQ7 status (0x82 bit0=1)", (int(kv.get("SB_M82", "0"), 16) & 1) == 1, f"got={kv.get('SB_M82')}")
         chk("OPL3 Status signature (bits 1..2 == 0)", (int(kv.get("OPL_ST0", "FF"), 16) & 0xE6) == 0x00, f"got={kv.get('OPL_ST0')}")
         chk("OPL3 Timer 1 overflow (0xC0)", (int(kv.get("OPL_ST1", "0"), 16) & 0xC0) == 0xC0, f"got={kv.get('OPL_ST1')}")
@@ -907,7 +1014,7 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
         peak = max((abs(x) for x in samples), default=0)
         chk("Audio WAV captured (OPL3 Bank1 + PCSPK + CD-DA)", rms > 500.0 and peak > 5000, f"bytes={len(wav_bytes)} rms={rms:.1f} peak={peak}")
 
-        # Bit-exact check of Track 09 LBA 96926+75 (1.0s into Track 09) in captured WAV
+        # Bit-exact check of Track 09 LBA 96926+75 (1.0s into Track 09) in BOTH captured WAV and ATAPI 0xBE READ CD!
         ft2_bin = pack_dir / "cd" / "ftilt2" / "Full Tilt! 2 Pinball (USA).bin"
         if ft2_bin.exists():
             with open(ft2_bin, "rb") as bf:
@@ -915,6 +1022,8 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
                 needle = bf.read(128)
             found_off = wav_bytes.find(needle)
             chk("Bit-exact Red Book PCM (Track 09 LBA 97001)", found_off >= 0, f"offset={found_off}")
+            exp16 = needle[:16].hex().upper()
+            chk("ATAPI 0xBE READ CD raw 2352B sector bit-exact", kv.get("ATAPI_READCD") == exp16, f"got={kv.get('ATAPI_READCD')} exp={exp16}")
 
         all_ok = all(c[1] for c in checks)
         for name, ok, detail in checks:

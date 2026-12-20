@@ -43,6 +43,7 @@ typedef struct BDRVCueState {
 int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);
 int bdrv_cue_read_toc_raw(BlockDriverState *bs, uint8_t *buf, int msf, int session_num);
 int bdrv_cue_get_last_track(BlockDriverState *bs);
+uint32_t bdrv_cue_get_leadout_lba(BlockDriverState *bs);
 bool bdrv_cue_find_track(BlockDriverState *bs, uint32_t lba,
                          uint8_t *track_out, uint8_t *is_audio_out,
                          uint32_t *track_start_lba_out);
@@ -50,6 +51,8 @@ bool bdrv_cue_get_track_bounds(BlockDriverState *bs, uint8_t track_num,
                                uint32_t *start_lba_out, uint32_t *end_lba_out);
 ssize_t bdrv_cue_read_audio_sector(BlockDriverState *bs, uint32_t lba,
                                    uint8_t *buf_2352);
+ssize_t bdrv_cue_read_raw_sector(BlockDriverState *bs, uint32_t lba,
+                                 uint8_t *buf_2352);
 
 static char *cue_find_file_ci(const char *dir_path, const char *target_name)
 {
@@ -189,7 +192,7 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
         /* Raw 2352-byte CloneCD .img / .bin mounted directly without a .cue sheet */
         bin_path = g_strdup(cue_filename);
     } else if (is_ccd) {
-        /* CloneCD .ccd -> sibling .img with same stem */
+        /* CloneCD .ccd: parse full [Entry N] multi-track TOC + sibling .img */
         char *base = g_path_get_basename(cue_filename);
         size_t blen = strlen(base);
         if (blen >= 4) {
@@ -197,6 +200,68 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
         }
         bin_path = cue_find_file_ci(dir_path, base);
         g_free(base);
+
+        gsize ccd_sz = 0;
+        if (g_file_get_contents(cue_filename, &cue_buf, &ccd_sz, NULL) &&
+            ccd_sz > 0 && ccd_sz <= 262144) {
+            bool in_entry = false;
+            int e_point = -1, e_ctrl = 0;
+            int64_t e_plba = -1;
+            char *saveptr = NULL;
+            char *line = strtok_r(cue_buf, "\r\n", &saveptr);
+            while (true) {
+                bool is_hdr = (!line || (line[0] == '['));
+                if (in_entry && is_hdr) {
+                    if (e_point >= 1 && e_point <= 99 && e_plba >= 0 && s->num_tracks < 99) {
+                        int ti = s->num_tracks++;
+                        s->tracks[ti].track_num = (uint8_t)e_point;
+                        s->tracks[ti].is_audio = ((e_ctrl & 0x04) == 0) ? 1 : 0;
+                        s->tracks[ti].start_lba = (uint32_t)e_plba;
+                        s->tracks[ti].file_offset_lba = (uint32_t)e_plba;
+                        s->tracks[ti].bin_fd = -1;
+                        s->tracks[ti].raw_sector_size = 2352;
+                        if (e_point == 1) {
+                            start_lba = (uint64_t)e_plba;
+                        } else if (e_point == 2 && !have_end_lba) {
+                            end_lba = (uint64_t)e_plba;
+                            have_end_lba = true;
+                        }
+                    }
+                    in_entry = false;
+                }
+                if (!line) {
+                    break;
+                }
+                while (*line && isspace((unsigned char)*line)) {
+                    line++;
+                }
+                if (g_ascii_strncasecmp(line, "[Entry ", 7) == 0) {
+                    in_entry = true;
+                    e_point = -1;
+                    e_ctrl = 0;
+                    e_plba = -1;
+                } else if (in_entry) {
+                    unsigned int uval = 0;
+                    long long sval = 0;
+                    if (g_ascii_strncasecmp(line, "Point=", 6) == 0) {
+                        if (sscanf(line + 6, "0x%x", &uval) == 1 ||
+                            sscanf(line + 6, "%u", &uval) == 1) {
+                            e_point = (int)uval;
+                        }
+                    } else if (g_ascii_strncasecmp(line, "Control=", 8) == 0) {
+                        if (sscanf(line + 8, "0x%x", &uval) == 1 ||
+                            sscanf(line + 8, "%u", &uval) == 1) {
+                            e_ctrl = (int)uval;
+                        }
+                    } else if (g_ascii_strncasecmp(line, "PLBA=", 5) == 0) {
+                        if (sscanf(line + 5, "%lld", &sval) == 1) {
+                            e_plba = sval;
+                        }
+                    }
+                }
+                line = strtok_r(NULL, "\r\n", &saveptr);
+            }
+        }
     } else {
         gsize cue_sz = 0;
         if (!g_file_get_contents(cue_filename, &cue_buf, &cue_sz, NULL) ||
@@ -651,6 +716,55 @@ int bdrv_cue_get_last_track(BlockDriverState *bs)
         return 1;
     }
     return s->tracks[s->num_tracks - 1].track_num;
+}
+
+uint32_t bdrv_cue_get_leadout_lba(BlockDriverState *bs)
+{
+    BDRVCueState *s = cue_get_state(bs);
+    if (!s) {
+        return 0;
+    }
+    return s->leadout_lba;
+}
+
+ssize_t bdrv_cue_read_raw_sector(BlockDriverState *bs, uint32_t lba,
+                                 uint8_t *buf_2352)
+{
+    BDRVCueState *s = cue_get_state(bs);
+    if (!s || lba >= s->leadout_lba) {
+        return -1;
+    }
+
+    int found = -1;
+    for (int i = 0; i < s->num_tracks; i++) {
+        if (s->tracks[i].start_lba <= lba) {
+            found = i;
+        } else {
+            break;
+        }
+    }
+    if (found < 0) {
+        memset(buf_2352, 0, 2352);
+        return 2352;
+    }
+
+    const CueTocTrack *tr = &s->tracks[found];
+    int fd = (tr->bin_fd >= 0) ? tr->bin_fd : s->bin_fd;
+    if (fd < 0 || tr->raw_sector_size != 2352) {
+        return -1;
+    }
+
+    uint64_t rel_sec = (uint64_t)(lba - tr->start_lba);
+    uint64_t file_sec = (uint64_t)tr->file_offset_lba + rel_sec;
+    off_t off = (off_t)(file_sec * 2352ULL);
+    ssize_t r = pread(fd, buf_2352, 2352, off);
+    if (r < 0) {
+        return -errno;
+    }
+    if (r < 2352) {
+        memset(buf_2352 + r, 0, (size_t)(2352 - r));
+    }
+    return 2352;
 }
 
 bool bdrv_cue_find_track(BlockDriverState *bs, uint32_t lba,
