@@ -169,7 +169,7 @@ def main() -> int:
         return 1
 
     # 1. Copy standalone C drivers
-    for rel in ("block/cue.c", "hw/ide/mister_imgset.c", "hw/display/s3_vga.c"):
+    for rel in ("block/cue.c", "hw/ide/mister_imgset.c", "hw/ide/mister_cdda.c", "hw/display/s3_vga.c"):
         src = repo_root / "qemu-src" / rel
         dst = qemu_dir / rel
         shutil.copy2(src, dst)
@@ -184,12 +184,24 @@ def main() -> int:
     )
 
     # 3. hw/ide/meson.build
-    patch_replace(
-        qemu_dir / "hw" / "ide" / "meson.build",
-        "mister_imgset.c",
-        "system_ss.add(when: 'CONFIG_IDE_CORE', if_true: files('core.c', 'atapi.c'))",
-        "system_ss.add(when: 'CONFIG_IDE_CORE', if_true: files('core.c', 'atapi.c', 'mister_imgset.c'))",
-    )
+    ide_meson = qemu_dir / "hw" / "ide" / "meson.build"
+    if "mister_cdda.c" not in ide_meson.read_text(encoding="utf-8"):
+        if "mister_imgset.c" in ide_meson.read_text(encoding="utf-8"):
+            patch_replace(
+                ide_meson,
+                "mister_cdda.c",
+                "files('core.c', 'atapi.c', 'mister_imgset.c')",
+                "files('core.c', 'atapi.c', 'mister_imgset.c', 'mister_cdda.c')",
+            )
+        else:
+            patch_replace(
+                ide_meson,
+                "mister_cdda.c",
+                "system_ss.add(when: 'CONFIG_IDE_CORE', if_true: files('core.c', 'atapi.c'))",
+                "system_ss.add(when: 'CONFIG_IDE_CORE', if_true: files('core.c', 'atapi.c', 'mister_imgset.c', 'mister_cdda.c'))",
+            )
+    else:
+        print("  [ok] meson.build already patched (mister_cdda.c)")
 
     # 3b. hw/display/meson.build (S3 Vision864 / Trio64 SVGA + 8514/A 2D accelerator)
     patch_replace(
@@ -207,7 +219,15 @@ def main() -> int:
         "#define SET_DSC (1u << 8)\n\n"
         "/* MiSTer FPGA AO486 IMGSET vendor ATA command (0xFA) */\n"
         "extern bool cmd_mister_imgset(IDEState *s, uint8_t cmd);\n"
+        "extern void mister_imgset_transfer_done(IDEState *s);\n"
+        "extern void mister_cdda_mode_select_done(IDEState *s);\n",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "ide" / "core.c",
+        "mister_cdda_mode_select_done",
         "extern void mister_imgset_transfer_done(IDEState *s);\n",
+        "extern void mister_imgset_transfer_done(IDEState *s);\n"
+        "extern void mister_cdda_mode_select_done(IDEState *s);\n",
     )
     patch_replace(
         qemu_dir / "hw" / "ide" / "core.c",
@@ -216,19 +236,34 @@ def main() -> int:
         "    [WIN_READ_NATIVE_MAX]         = { cmd_read_native_max, HD_CFA_OK | SET_DSC },\n"
         "    [0xFA]                        = { cmd_mister_imgset, ALL_OK },\n};",
     )
-    patch_replace(
-        qemu_dir / "hw" / "ide" / "core.c",
-        "mister_imgset_transfer_done)",
-        "    if (s->end_transfer_func == ide_sector_write ||\n"
-        "        s->end_transfer_func == ide_atapi_cmd) {",
-        "    if (s->end_transfer_func == ide_sector_write ||\n"
-        "        s->end_transfer_func == ide_atapi_cmd ||\n"
-        "        s->end_transfer_func == mister_imgset_transfer_done) {",
-    )
+    ide_core_text = (qemu_dir / "hw" / "ide" / "core.c").read_text(encoding="utf-8")
+    if "s->end_transfer_func == mister_cdda_mode_select_done" not in ide_core_text:
+        if "s->end_transfer_func == mister_imgset_transfer_done)" in ide_core_text:
+            patch_replace(
+                qemu_dir / "hw" / "ide" / "core.c",
+                "s->end_transfer_func == mister_cdda_mode_select_done",
+                "        s->end_transfer_func == mister_imgset_transfer_done) {",
+                "        s->end_transfer_func == mister_imgset_transfer_done ||\n"
+                "        s->end_transfer_func == mister_cdda_mode_select_done) {",
+            )
+        else:
+            patch_replace(
+                qemu_dir / "hw" / "ide" / "core.c",
+                "s->end_transfer_func == mister_cdda_mode_select_done",
+                "    if (s->end_transfer_func == ide_sector_write ||\n"
+                "        s->end_transfer_func == ide_atapi_cmd) {",
+                "    if (s->end_transfer_func == ide_sector_write ||\n"
+                "        s->end_transfer_func == ide_atapi_cmd ||\n"
+                "        s->end_transfer_func == mister_imgset_transfer_done ||\n"
+                "        s->end_transfer_func == mister_cdda_mode_select_done) {",
+            )
+    else:
+        print("  [ok] core.c already patched (mister_cdda_mode_select_done)")
 
-    # 5. hw/ide/atapi.c (one-shot UNIT_ATTENTION + multi-track CUE TOC + MMC-2 + 75fps CD-Audio)
+    # 5. hw/ide/atapi.c (one-shot UNIT_ATTENTION + multi-track CUE TOC + real Red Book CD-DA)
+    atapi_path = qemu_dir / "hw" / "ide" / "atapi.c"
     patch_replace(
-        qemu_dir / "hw" / "ide" / "atapi.c",
+        atapi_path,
         "s->cdrom_changed == 4",
         "    if (s->sense_key == UNIT_ATTENTION && !(cmd->flags & ALLOW_UA)) {",
         "    /* MiSTer AO486 one-shot media-change notification:\n"
@@ -243,7 +278,7 @@ def main() -> int:
         "    if (s->sense_key == UNIT_ATTENTION && !(cmd->flags & ALLOW_UA)) {",
     )
     patch_replace(
-        qemu_dir / "hw" / "ide" / "atapi.c",
+        atapi_path,
         "s->cdrom_changed == 3",
         "        if (s->cdrom_changed == 1) {",
         "        if (s->cdrom_changed == 3) {\n"
@@ -251,9 +286,90 @@ def main() -> int:
         "            s->cdrom_changed = 4;\n"
         "        } else if (s->cdrom_changed == 1) {",
     )
+    # Remove legacy stub atapi_cdda block if upgrading an already-patched QEMU tree
+    atapi_text = atapi_path.read_text(encoding="utf-8")
+    if "static void cmd_play_audio_noop(" in atapi_text:
+        idx_start = atapi_text.rindex("extern int bdrv_cue_read_toc(")
+        idx_end = atapi_text.index("static void cmd_read_toc_pma_atip(")
+        atapi_text = atapi_text[:idx_start] + atapi_text[idx_end:]
+        atapi_path.write_text(atapi_text, encoding="utf-8")
+        print(f"  [cleaned] removed legacy atapi_cdda stub from {atapi_path}")
     patch_replace(
-        qemu_dir / "hw" / "ide" / "atapi.c",
-        "atapi_cdda",
+        atapi_path,
+        "extern int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);",
+        "#include \"trace.h\"\n",
+        "#include \"trace.h\"\n\n"
+        "extern int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);\n"
+        "extern void mister_cdda_stop(IDEState *s);\n"
+        "extern int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);\n"
+        "extern void mister_cdda_play_audio(IDEState *s, uint8_t *buf);\n"
+        "extern int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf);\n"
+        "extern void mister_cdda_mode_select(IDEState *s, uint8_t *buf);\n",
+    )
+    patch_replace(
+        atapi_path,
+        "ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf), max_len);",
+        "        case MODE_PAGE_AUDIO_CTL:\n"
+        "            stw_be_p(&buf[0], 24 - 2);\n"
+        "            buf[2] = 0x70;\n"
+        "            buf[3] = 0;\n"
+        "            buf[4] = 0;\n"
+        "            buf[5] = 0;\n"
+        "            buf[6] = 0;\n"
+        "            buf[7] = 0;\n\n"
+        "            buf[8] = MODE_PAGE_AUDIO_CTL;\n"
+        "            buf[9] = 24 - 10;\n"
+        "            /* Fill with CDROM audio volume */\n"
+        "            buf[17] = 0;\n"
+        "            buf[19] = 0;\n"
+        "            buf[21] = 0;\n"
+        "            buf[23] = 0;\n\n"
+        "            ide_atapi_cmd_reply(s, 24, max_len);\n"
+        "            break;",
+        "        case MODE_PAGE_AUDIO_CTL:\n"
+        "            ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf), max_len);\n"
+        "            break;",
+    )
+    patch_replace(
+        atapi_path,
+        "static void cmd_read_sub_channel(IDEState *s, uint8_t *buf)",
+        "static void cmd_read_toc_pma_atip(IDEState *s, uint8_t* buf)\n",
+        "static void cmd_read_sub_channel(IDEState *s, uint8_t *buf)\n"
+        "{\n"
+        "    int max_len = lduw_be_p(buf + 7);\n"
+        "    int len = mister_cdda_read_sub_channel(s, buf);\n"
+        "    if (len < 0) {\n"
+        "        ide_atapi_cmd_error(s, ILLEGAL_REQUEST, ASC_INV_FIELD_IN_CMD_PACKET);\n"
+        "        return;\n"
+        "    }\n"
+        "    ide_atapi_cmd_reply(s, len, max_len);\n"
+        "}\n\n"
+        "static void cmd_read_toc_pma_atip(IDEState *s, uint8_t* buf)\n",
+    )
+    patch_replace(
+        atapi_path,
+        "buf[15] = 0x03;",
+        "            buf[15] = 0x00; /* No volume & mute control, no changer */\n"
+        "            stw_be_p(&buf[16], 704); /* 4x read speed */\n"
+        "            buf[18] = 0; /* Two volume levels */\n"
+        "            buf[19] = 2;",
+        "            buf[15] = 0x03; /* Separate volume & mute per channel */\n"
+        "            stw_be_p(&buf[16], 704); /* 4x read speed */\n"
+        "            buf[18] = 1; /* 256 volume levels */\n"
+        "            buf[19] = 0;",
+    )
+    patch_replace(
+        atapi_path,
+        "mister_cdda_stop(s);",
+        "    if (loej) {\n",
+        "    if (!start) {\n"
+        "        mister_cdda_stop(s);\n"
+        "    }\n\n"
+        "    if (loej) {\n",
+    )
+    patch_replace(
+        atapi_path,
+        "bdrv_cue_read_toc(blk_bs(s->blk)",
         "static void cmd_read_toc_pma_atip(IDEState *s, uint8_t* buf)\n"
         "{\n"
         "    int format, msf, start_track, len;\n"
@@ -278,112 +394,6 @@ def main() -> int:
         "        buf[3] = 0x01;\n"
         "        ide_atapi_cmd_reply(s, 12, max_len);\n"
         "        break;",
-        "extern int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);\n\n"
-        "/* Simulated ATAPI Red Book CD-Audio playback state (matches MiSTer AO486 CD-DA) */\n"
-        "static struct {\n"
-        "    int status;          /* 0x11=playing, 0x12=paused, 0x13=completed, 0x15=no status */\n"
-        "    uint32_t start_lba;\n"
-        "    uint32_t end_lba;\n"
-        "    int64_t start_ns;\n"
-        "    uint32_t paused_lba;\n"
-        "} atapi_cdda = { 0x15, 0, 0, 0, 0 };\n\n"
-        "static uint32_t cdda_msf_to_lba(uint8_t m, uint8_t s, uint8_t f)\n"
-        "{\n"
-        "    uint32_t total = (uint32_t)m * 60 * 75 + (uint32_t)s * 75 + f;\n"
-        "    return total >= 150 ? total - 150 : 0;\n"
-        "}\n\n"
-        "static void cdda_lba_to_msf(uint32_t lba, uint8_t *m, uint8_t *s, uint8_t *f)\n"
-        "{\n"
-        "    uint32_t t = lba + 150;\n"
-        "    *m = (uint8_t)(t / (60 * 75));\n"
-        "    *s = (uint8_t)((t / 75) % 60);\n"
-        "    *f = (uint8_t)(t % 75);\n"
-        "}\n\n"
-        "static uint32_t cdda_current_lba(void)\n"
-        "{\n"
-        "    if (atapi_cdda.status == 0x11) {\n"
-        "        int64_t elapsed_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - atapi_cdda.start_ns;\n"
-        "        if (elapsed_ns < 0) {\n"
-        "            elapsed_ns = 0;\n"
-        "        }\n"
-        "        uint64_t frames = (uint64_t)elapsed_ns * 75 / NANOSECONDS_PER_SECOND;\n"
-        "        uint32_t cur = atapi_cdda.start_lba + (uint32_t)frames;\n"
-        "        if (atapi_cdda.end_lba > atapi_cdda.start_lba && cur >= atapi_cdda.end_lba) {\n"
-        "            atapi_cdda.status = 0x13;\n"
-        "            return atapi_cdda.end_lba;\n"
-        "        }\n"
-        "        return cur;\n"
-        "    }\n"
-        "    if (atapi_cdda.status == 0x12) {\n"
-        "        return atapi_cdda.paused_lba;\n"
-        "    }\n"
-        "    return atapi_cdda.end_lba;\n"
-        "}\n\n"
-        "static void cmd_read_sub_channel(IDEState *s, uint8_t *buf)\n"
-        "{\n"
-        "    int max_len = lduw_be_p(buf + 7);\n"
-        "    int msf = (buf[1] >> 1) & 1;\n"
-        "    int subq = (buf[2] >> 6) & 1;\n"
-        "    uint32_t cur_lba = cdda_current_lba();\n"
-        "    uint32_t rel_lba = cur_lba >= atapi_cdda.start_lba ? cur_lba - atapi_cdda.start_lba : 0;\n"
-        "    uint8_t reply[16];\n"
-        "    memset(reply, 0, sizeof(reply));\n"
-        "    reply[1] = (uint8_t)atapi_cdda.status;\n"
-        "    if (subq || buf[3] == 0x01) {\n"
-        "        reply[3] = 12;\n"
-        "        reply[4] = 0x01;\n"
-        "        reply[5] = (atapi_cdda.status == 0x11 || atapi_cdda.status == 0x12) ? 0x10 : 0x14;\n"
-        "        reply[6] = (atapi_cdda.status == 0x11 || atapi_cdda.status == 0x12) ? 0x02 : 0x01;\n"
-        "        reply[7] = 0x01;\n"
-        "        if (msf) {\n"
-        "            cdda_lba_to_msf(cur_lba, &reply[9], &reply[10], &reply[11]);\n"
-        "            cdda_lba_to_msf(rel_lba, &reply[13], &reply[14], &reply[15]);\n"
-        "        } else {\n"
-        "            stl_be_p(reply + 8, cur_lba);\n"
-        "            stl_be_p(reply + 12, rel_lba);\n"
-        "        }\n"
-        "        memcpy(buf, reply, 16);\n"
-        "        ide_atapi_cmd_reply(s, 16, max_len);\n"
-        "    } else {\n"
-        "        memcpy(buf, reply, 4);\n"
-        "        ide_atapi_cmd_reply(s, 4, max_len);\n"
-        "    }\n"
-        "}\n\n"
-        "static void cmd_play_audio_noop(IDEState *s, uint8_t *buf)\n"
-        "{\n"
-        "    switch (buf[0]) {\n"
-        "    case 0x45:\n"
-        "        atapi_cdda.start_lba = ldl_be_p(buf + 2);\n"
-        "        atapi_cdda.end_lba = atapi_cdda.start_lba + lduw_be_p(buf + 7);\n"
-        "        atapi_cdda.start_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);\n"
-        "        atapi_cdda.status = (atapi_cdda.end_lba > atapi_cdda.start_lba) ? 0x11 : 0x13;\n"
-        "        break;\n"
-        "    case 0x47:\n"
-        "        atapi_cdda.start_lba = cdda_msf_to_lba(buf[3], buf[4], buf[5]);\n"
-        "        atapi_cdda.end_lba = cdda_msf_to_lba(buf[6], buf[7], buf[8]);\n"
-        "        atapi_cdda.start_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);\n"
-        "        atapi_cdda.status = (atapi_cdda.end_lba > atapi_cdda.start_lba) ? 0x11 : 0x13;\n"
-        "        break;\n"
-        "    case 0x4b:\n"
-        "        if (buf[8] & 1) {\n"
-        "            if (atapi_cdda.status == 0x12) {\n"
-        "                atapi_cdda.start_lba = atapi_cdda.paused_lba;\n"
-        "                atapi_cdda.start_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);\n"
-        "                atapi_cdda.status = 0x11;\n"
-        "            }\n"
-        "        } else if (atapi_cdda.status == 0x11) {\n"
-        "            atapi_cdda.paused_lba = cdda_current_lba();\n"
-        "            atapi_cdda.status = 0x12;\n"
-        "        }\n"
-        "        break;\n"
-        "    case 0x4e:\n"
-        "        atapi_cdda.status = 0x15;\n"
-        "        break;\n"
-        "    default:\n"
-        "        break;\n"
-        "    }\n"
-        "    ide_atapi_cmd_ok(s);\n"
-        "}\n\n"
         "static void cmd_read_toc_pma_atip(IDEState *s, uint8_t* buf)\n"
         "{\n"
         "    int format, msf, start_track, len;\n"
@@ -414,17 +424,45 @@ def main() -> int:
         "        ide_atapi_cmd_reply(s, 12, max_len);\n"
         "        break;",
     )
-    patch_replace(
-        qemu_dir / "hw" / "ide" / "atapi.c",
-        "cmd_read_sub_channel,",
-        "    [ 0x43 ] = { cmd_read_toc_pma_atip,             CHECK_READY },",
-        "    [ 0x42 ] = { cmd_read_sub_channel,              CHECK_READY },\n"
-        "    [ 0x43 ] = { cmd_read_toc_pma_atip,             CHECK_READY },\n"
-        "    [ 0x45 ] = { cmd_play_audio_noop,               CHECK_READY },\n"
-        "    [ 0x47 ] = { cmd_play_audio_noop,               CHECK_READY },\n"
-        "    [ 0x4b ] = { cmd_play_audio_noop,               CHECK_READY },\n"
-        "    [ 0x4e ] = { cmd_play_audio_noop,               CHECK_READY },",
-    )
+    atapi_text = atapi_path.read_text(encoding="utf-8")
+    if "[ 0x45 ] = { mister_cdda_play_audio" not in atapi_text:
+        if "cmd_play_audio_noop" in atapi_text:
+            patch_replace(
+                atapi_path,
+                "[ 0x45 ] = { mister_cdda_play_audio",
+                "    [ 0x42 ] = { cmd_read_sub_channel,              CHECK_READY },\n"
+                "    [ 0x43 ] = { cmd_read_toc_pma_atip,             CHECK_READY },\n"
+                "    [ 0x45 ] = { cmd_play_audio_noop,               CHECK_READY },\n"
+                "    [ 0x47 ] = { cmd_play_audio_noop,               CHECK_READY },\n"
+                "    [ 0x4b ] = { cmd_play_audio_noop,               CHECK_READY },\n"
+                "    [ 0x4e ] = { cmd_play_audio_noop,               CHECK_READY },",
+                "    [ 0x42 ] = { cmd_read_sub_channel,              CHECK_READY },\n"
+                "    [ 0x43 ] = { cmd_read_toc_pma_atip,             CHECK_READY },\n"
+                "    [ 0x45 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x47 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x48 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x4b ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x4e ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x55 ] = { mister_cdda_mode_select,           CONDDATA },\n"
+                "    [ 0xa5 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },",
+            )
+        else:
+            patch_replace(
+                atapi_path,
+                "[ 0x45 ] = { mister_cdda_play_audio",
+                "    [ 0x43 ] = { cmd_read_toc_pma_atip,             CHECK_READY },",
+                "    [ 0x42 ] = { cmd_read_sub_channel,              CHECK_READY },\n"
+                "    [ 0x43 ] = { cmd_read_toc_pma_atip,             CHECK_READY },\n"
+                "    [ 0x45 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x47 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x48 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x4b ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x4e ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },\n"
+                "    [ 0x55 ] = { mister_cdda_mode_select,           CONDDATA },\n"
+                "    [ 0xa5 ] = { mister_cdda_play_audio,            CHECK_READY | NONDATA },",
+            )
+    else:
+        print("  [ok] atapi.c already patched (mister_cdda_play_audio table)")
 
     # 6. hw/audio/sb16.c (DSP 0xE2, 10us probe timer, CT1741 8-bit DMA fallback, voice order)
     patch_replace(

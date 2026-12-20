@@ -42,6 +42,7 @@ typedef struct MisterImgsetReq {
 
 bool cmd_mister_imgset(IDEState *s, uint8_t cmd);
 void mister_imgset_transfer_done(IDEState *s);
+extern void mister_cdda_stop(IDEState *s);
 
 static void mister_log_event(const char *dev, const char *req_path,
                              const char *host_path, const char *fmt,
@@ -232,6 +233,9 @@ static void mister_imgset_bh(void *opaque)
     resolved = mister_resolve_path(home, req->req_path);
     if (!resolved) {
         /* Eject current medium so CHKDRV.EXE sees empty drive and IMGTRY falls back */
+        if (is_cd) {
+            mister_cdda_stop(s);
+        }
         Error *err = NULL;
         qmp_eject(qemu_dev, NULL, true, true, &err);
         if (err) {
@@ -261,6 +265,9 @@ static void mister_imgset_bh(void *opaque)
     }
 
     bool had_media = is_cd && blk_is_inserted(blk_by_name(qemu_dev));
+    if (is_cd) {
+        mister_cdda_stop(s);
+    }
     Error *err = NULL;
     BlockdevChangeReadOnlyMode ro_mode = is_cd
         ? BLOCKDEV_CHANGE_READ_ONLY_MODE_READ_ONLY
