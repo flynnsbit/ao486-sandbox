@@ -1081,7 +1081,16 @@ def main() -> int:
 
     if args.interactive:
         work_dir = pathlib.Path(tempfile.mkdtemp(prefix="ao486-gui-"))
-        vm = QmpVm(vhd, pack_dir, work_dir, interactive=True)
+        vm = QmpVm(
+            vhd,
+            pack_dir,
+            work_dir,
+            interactive=True,
+            cpu=args.cpu,
+            ram_mb=args.ram,
+            icount=args.icount,
+            vga=args.vga,
+        )
         try:
             vm.start()
             print(f"Interactive MiSTer AO486 sandbox running (MISTER_AO486_HOME={pack_dir})")
