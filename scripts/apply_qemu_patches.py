@@ -751,6 +751,47 @@ def main() -> int:
         "    } else if (depth == 0 && shift_control == 1) {",
     )
 
+    # 8b. ui/cocoa.m: draw full CGImage with Quartz clipping to prevent sub-pixel
+    #     dirty-rect jitter on scaled zoom-to-fit macOS Cocoa windows
+    cocoa_m = qemu_dir / "ui" / "cocoa.m"
+    if cocoa_m.is_file():
+        patch_replace(
+            cocoa_m,
+            "CGContextDrawImage(viewContextRef, CGRectMake(0, 0, w, h), imageRef);",
+            "        // selective drawing code (draws only dirty rectangles) (OS X >= 10.4)\n"
+            "        const NSRect *rectList;\n"
+            "        NSInteger rectCount;\n"
+            "        int i;\n"
+            "        CGImageRef clipImageRef;\n"
+            "        CGRect clipRect;\n\n"
+            "        [self getRectsBeingDrawn:&rectList count:&rectCount];\n"
+            "        for (i = 0; i < rectCount; i++) {\n"
+            "            clipRect = rectList[i];\n"
+            "            clipRect.origin.y = (float)h - (clipRect.origin.y + clipRect.size.height);\n"
+            "            clipImageRef = CGImageCreateWithImageInRect(\n"
+            "                                                        imageRef,\n"
+            "                                                        clipRect\n"
+            "                                                        );\n"
+            "            CGContextDrawImage (viewContextRef, cgrect(rectList[i]), clipImageRef);\n"
+            "            CGImageRelease (clipImageRef);\n"
+            "        }\n"
+            "        CGImageRelease (imageRef);",
+            "        // Draw the full image directly and let CoreGraphics clip to the dirty\n"
+            "        // region with one consistent whole-frame scale transform. Slicing via\n"
+            "        // CGImageCreateWithImageInRect() with fractional scaled rectList rects\n"
+            "        // causes integer-rounding sub-pixel jitter on zoom-to-fit windows.\n"
+            "        CGContextDrawImage(viewContextRef, CGRectMake(0, 0, w, h), imageRef);\n"
+            "        CGImageRelease (imageRef);",
+        )
+        patch_replace(
+            cocoa_m,
+            "NSInsetRect(rect, -1, -1)",
+            "        NSRect rect = NSMakeRect(x, [cocoaView gscreen].height - y - h, w, h);\n"
+            "        [cocoaView setNeedsDisplayInRect:rect];",
+            "        NSRect rect = NSMakeRect(x, [cocoaView gscreen].height - y - h, w, h);\n"
+            "        [cocoaView setNeedsDisplayInRect:NSInsetRect(rect, -1, -1)];",
+        )
+
     # 9. Patched VBE 2.0 VGABIOS ROM (4F0Ah PM stub + 28-mode cap)
     src_rom = qemu_dir / "pc-bios" / "vgabios-stdvga.bin"
     if src_rom.is_file():

@@ -19,6 +19,7 @@
 #include "hw/pci/pci_device.h"
 #include "hw/core/qdev-properties.h"
 #include "migration/vmstate.h"
+#include "hw/display/vga.h"
 #include "vga_int.h"
 #include "vga_regs.h"
 #include "ui/pixel_ops.h"
@@ -102,6 +103,7 @@ struct S3VGAState {
     uint8_t  hgc_bpos;
     uint16_t hgc_last_y;
     bool     hgc_last_en;
+    bool     hgc_dirty;
 
     /* Vision864 SDAC command register (4 reads of 0x3C6) */
     uint8_t  dac_3c6_cnt;
@@ -1038,6 +1040,19 @@ static uint32_t s3_crtc_read(S3VGAState *s, uint8_t idx)
     }
 }
 
+static void s3_update_retrace_freq(S3VGAState *s)
+{
+    VGACommonState *v = &s->vga;
+    /* In SVGA modes, S3 uses its programmable PLL (40/50/65+ MHz) rather than
+     * the 25/28 MHz VGA crystal table in vga_precise_update_retrace_info().
+     * Lock precise VBlank cadence to 60 Hz in SVGA, and 0 (crystal-derived
+     * 70 Hz) in standard VGA text / Mode 13h. */
+    v->retrace_info.precise.freq = s3_svga_active(s) ? 60 : 0;
+    if (v->update_retrace_info) {
+        v->update_retrace_info(v);
+    }
+}
+
 static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
 {
     VGACommonState *v = &s->vga;
@@ -1070,68 +1085,59 @@ static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
     switch (idx) {
     case 0x31:
         s->start_hi = (s->start_hi & 0x0C) | ((val >> 4) & 0x03);
+        s3_update_retrace_freq(s);
         break;
     case 0x35:
         s->s3_bank = (s->s3_bank & 0x70) | (val & 0x0F);
         break;
     case 0x45:
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x46:
         s->hgc_orgx = (s->hgc_orgx & 0x00FF) | ((val & 0x07) << 8);
+        s->hgc_dirty = true;
         break;
     case 0x47:
         s->hgc_orgx = (s->hgc_orgx & 0x0700) | val;
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x48:
         s->hgc_orgy = (s->hgc_orgy & 0x00FF) | ((val & 0x07) << 8);
+        s->hgc_dirty = true;
         break;
     case 0x49:
         s->hgc_orgy = (s->hgc_orgy & 0x0700) | val;
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x4A:
         if (s->hgc_fpos == 0)      s->hgc_fore = (s->hgc_fore & 0xFFFF00) | val;
         else if (s->hgc_fpos == 1) s->hgc_fore = (s->hgc_fore & 0xFF00FF) | ((uint32_t)val << 8);
         else                       s->hgc_fore = (s->hgc_fore & 0x00FFFF) | ((uint32_t)val << 16);
         s->hgc_fpos = (s->hgc_fpos >= 2) ? 0 : (s->hgc_fpos + 1);
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x4B:
         if (s->hgc_bpos == 0)      s->hgc_back = (s->hgc_back & 0xFFFF00) | val;
         else if (s->hgc_bpos == 1) s->hgc_back = (s->hgc_back & 0xFF00FF) | ((uint32_t)val << 8);
         else                       s->hgc_back = (s->hgc_back & 0x00FFFF) | ((uint32_t)val << 16);
         s->hgc_bpos = (s->hgc_bpos >= 2) ? 0 : (s->hgc_bpos + 1);
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x4C:
         s->hgc_startaddr = (s->hgc_startaddr & 0x00FF) | ((val & 0x0F) << 8);
+        s->hgc_dirty = true;
         break;
     case 0x4D:
         s->hgc_startaddr = (s->hgc_startaddr & 0x0F00) | val;
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x4E:
         s->hgc_posx = val & 0x3F;
+        s->hgc_dirty = true;
         break;
     case 0x4F:
         s->hgc_posy = val & 0x3F;
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
         break;
     case 0x51:
         s->offset_hi = (val >> 4) & 0x03;
@@ -1145,9 +1151,12 @@ static void s3_crtc_write(S3VGAState *s, uint8_t idx, uint8_t val)
         s3_update_lfb_mapping(s);
         break;
     case 0x55:
-        if (s->vga.cursor_invalidate) {
-            s->vga.cursor_invalidate(&s->vga);
-        }
+        s->hgc_dirty = true;
+        break;
+    case 0x5D:
+    case 0x5E:
+    case 0x67:
+        s3_update_retrace_freq(s);
         break;
     case 0x69:
         s->start_hi = val & 0x0F;
@@ -1505,6 +1514,23 @@ static void s3_cursor_invalidate(VGACommonState *v)
     S3VGAState *s = container_of(v, S3VGAState, vga);
     bool en = (s->cr_ext[0x45 - 0x30] & 0x01) != 0;
 
+    /* Also detect VRAM updates to the 1 KB HGC bitmap itself */
+    if (en && !s->hgc_dirty) {
+        uint32_t hgoff = (uint32_t)s->hgc_startaddr << 10;
+        if (hgoff + 1024 <= v->vram_size) {
+            DirtyBitmapSnapshot *snap = memory_region_snapshot_and_clear_dirty(
+                &v->vram, hgoff, 1024, DIRTY_MEMORY_VGA);
+            if (memory_region_snapshot_get_dirty(&v->vram, snap, hgoff, 1024)) {
+                s->hgc_dirty = true;
+            }
+            g_free(snap);
+        }
+    }
+
+    if (!s->hgc_dirty && en == s->hgc_last_en && s->hgc_orgy == s->hgc_last_y) {
+        return;
+    }
+
     if (s->hgc_last_en) {
         vga_invalidate_scanlines(v, s->hgc_last_y, s->hgc_last_y + 64);
     }
@@ -1513,6 +1539,7 @@ static void s3_cursor_invalidate(VGACommonState *v)
     }
     s->hgc_last_en = en;
     s->hgc_last_y = s->hgc_orgy;
+    s->hgc_dirty = false;
 }
 
 static uint32_t s3_hgc_color_rgb(S3VGAState *s, uint32_t raw)
@@ -1650,6 +1677,7 @@ static void s3_vga_reset(DeviceState *dev)
     s->hgc_fpos = 0;
     s->hgc_bpos = 0;
     s->hgc_last_en = false;
+    s->hgc_dirty = true;
     s->dac_3c6_cnt = 0;
     s->dac_cmd = 0;
 
@@ -1688,6 +1716,11 @@ static void s3_vga_realize(PCIDevice *dev, Error **errp)
 
     s->is_trio64 = (pc->device_id == PCI_DEVICE_ID_S3_TRIO64);
     v->vram_size_mb = S3_VRAM_SIZE_MB;
+
+    /* Enable precise hardware VBlank/HBlank retrace timing on 0x3DA so DOS/Win3.1
+     * VSync-timed menus, animations, and video players match MiSTer z486 timing
+     * instead of toggling on every IN AL, 0x3DA instruction (VGA_RETRACE_DUMB). */
+    vga_retrace_method = VGA_RETRACE_PRECISE;
 
     if (!vga_common_init(v, OBJECT(dev), errp)) {
         return;
