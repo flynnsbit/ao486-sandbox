@@ -507,7 +507,7 @@ class QmpVm:
         cmd = [
             str(QEMU_BIN),
             "-M",
-            "pc",
+            "pc,pcspk-audiodev=snd0",
             "-cpu",
             self.cpu,
             "-m",
@@ -543,6 +543,8 @@ class QmpVm:
                 "sb16,irq=7,dma=1,dma16=5,audiodev=snd0",
                 "-device",
                 "adlib,audiodev=snd0",
+                "-device",
+                "mister-mpu401",
                 "-display",
                 "cocoa,zoom-to-fit=on",
             ]
@@ -556,6 +558,8 @@ class QmpVm:
             "sb16,irq=7,dma=1,dma16=5,audiodev=snd0",
             "-device",
             "adlib,audiodev=snd0",
+            "-device",
+            "mister-mpu401",
             "-display",
             "none",
             "-qmp",

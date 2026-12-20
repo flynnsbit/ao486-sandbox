@@ -169,7 +169,13 @@ def main() -> int:
         return 1
 
     # 1. Copy standalone C drivers
-    for rel in ("block/cue.c", "hw/ide/mister_imgset.c", "hw/ide/mister_cdda.c", "hw/display/s3_vga.c"):
+    for rel in (
+        "block/cue.c",
+        "hw/ide/mister_imgset.c",
+        "hw/ide/mister_cdda.c",
+        "hw/audio/mister_mpu401.c",
+        "hw/display/s3_vga.c",
+    ):
         src = repo_root / "qemu-src" / rel
         dst = qemu_dir / rel
         shutil.copy2(src, dst)
@@ -209,6 +215,14 @@ def main() -> int:
         "s3_vga.c",
         "system_ss.add(when: 'CONFIG_VGA_PCI', if_true: files('vga-pci.c'))",
         "system_ss.add(when: 'CONFIG_VGA_PCI', if_true: files('vga-pci.c', 's3_vga.c'))",
+    )
+
+    # 3c. hw/audio/meson.build (MiSTer z486 MPU-401 UART MIDI interface at 0x330-0x331)
+    patch_replace(
+        qemu_dir / "hw" / "audio" / "meson.build",
+        "mister_mpu401.c",
+        "system_ss.add(when: 'CONFIG_SB16', if_true: files('sb16.c'))",
+        "system_ss.add(when: 'CONFIG_SB16', if_true: files('sb16.c', 'mister_mpu401.c'))",
     )
 
     # 4. hw/ide/core.c (extern decls + 0xFA command table + ide_is_pio_out)
@@ -296,19 +310,21 @@ def main() -> int:
         print(f"  [cleaned] removed legacy atapi_cdda stub from {atapi_path}")
     patch_replace(
         atapi_path,
-        "extern int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);",
+        "extern int bdrv_cue_read_toc_raw(",
         "#include \"trace.h\"\n",
         "#include \"trace.h\"\n\n"
         "extern int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);\n"
+        "extern int bdrv_cue_read_toc_raw(BlockDriverState *bs, uint8_t *buf, int msf, int session_num);\n"
+        "extern int bdrv_cue_get_last_track(BlockDriverState *bs);\n"
         "extern void mister_cdda_stop(IDEState *s);\n"
         "extern int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);\n"
         "extern void mister_cdda_play_audio(IDEState *s, uint8_t *buf);\n"
-        "extern int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf);\n"
+        "extern int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf, int action);\n"
         "extern void mister_cdda_mode_select(IDEState *s, uint8_t *buf);\n",
     )
     patch_replace(
         atapi_path,
-        "ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf), max_len);",
+        "ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf, action), max_len);",
         "        case MODE_PAGE_AUDIO_CTL:\n"
         "            stw_be_p(&buf[0], 24 - 2);\n"
         "            buf[2] = 0x70;\n"
@@ -327,8 +343,53 @@ def main() -> int:
         "            ide_atapi_cmd_reply(s, 24, max_len);\n"
         "            break;",
         "        case MODE_PAGE_AUDIO_CTL:\n"
-        "            ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf), max_len);\n"
+        "            ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf, action), max_len);\n"
         "            break;",
+    )
+    patch_replace(
+        atapi_path,
+        "case 1: /* changeable values */\n        if (code == MODE_PAGE_AUDIO_CTL)",
+        "    case 1: /* changeable values */\n"
+        "        goto error_cmd;\n"
+        "    case 2: /* default values */\n"
+        "        goto error_cmd;",
+        "    case 1: /* changeable values */\n"
+        "        if (code == MODE_PAGE_AUDIO_CTL) {\n"
+        "            ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf, 1), max_len);\n"
+        "            break;\n"
+        "        }\n"
+        "        goto error_cmd;\n"
+        "    case 2: /* default values */\n"
+        "        if (code == MODE_PAGE_AUDIO_CTL) {\n"
+        "            ide_atapi_cmd_reply(s, mister_cdda_mode_sense_audio(s, buf, 2), max_len);\n"
+        "            break;\n"
+        "        }\n"
+        "        goto error_cmd;",
+    )
+    patch_replace(
+        atapi_path,
+        "bdrv_cue_read_toc_raw(blk_bs(s->blk)",
+        "    case 2:\n"
+        "        len = cdrom_read_toc_raw(total_sectors, buf, msf, start_track);\n"
+        "        if (len < 0)\n"
+        "            goto error_cmd;\n"
+        "        ide_atapi_cmd_reply(s, len, max_len);\n"
+        "        break;",
+        "    case 2:\n"
+        "        len = bdrv_cue_read_toc_raw(blk_bs(s->blk), buf, msf, start_track);\n"
+        "        if (len < 0) {\n"
+        "            len = cdrom_read_toc_raw(total_sectors, buf, msf, start_track);\n"
+        "        }\n"
+        "        if (len < 0)\n"
+        "            goto error_cmd;\n"
+        "        ide_atapi_cmd_reply(s, len, max_len);\n"
+        "        break;",
+    )
+    patch_replace(
+        atapi_path,
+        "bdrv_cue_get_last_track(blk_bs(s->blk))",
+        "    buf[6] = 1;   /* last track of last session */",
+        "    buf[6] = (uint8_t)bdrv_cue_get_last_track(blk_bs(s->blk)); /* last track of last session */",
     )
     patch_replace(
         atapi_path,
@@ -829,6 +890,171 @@ def main() -> int:
             "        NSRect rect = NSMakeRect(x, [cocoaView gscreen].height - y - h, w, h);\n"
             "        [cocoaView setNeedsDisplayInRect:NSInsetRect(rect, -1, -1)];",
         )
+
+    # 8c. hw/audio/sb16.c: preserve mixer[0x80] IRQ bits on MiSTer SBCTL.EXE 0xAD/0xAE mode-select writes
+    patch_replace(
+        qemu_dir / "hw" / "audio" / "sb16.c",
+        "val == 0xad || val == 0xae",
+        "    case 0x80:\n"
+        "        {\n"
+        "            int irq = irq_of_magic (val);\n"
+        "            ldebug(\"setting irq to %d (val=0x%x)\", irq, val);\n"
+        "            if (irq > 0) {\n"
+        "                s->irq = irq;\n"
+        "            }\n"
+        "        }\n"
+        "        break;",
+        "    case 0x80:\n"
+        "        {\n"
+        "            /* MiSTer z486/AO486 SBCTL.EXE writes 0xAD (SBPro) / 0xAE (SB16) to 0x80;\n"
+        "             * matching sound.v:280-282, do not clobber mixer_regs[0x80] IRQ bits. */\n"
+        "            if (val == 0xad || val == 0xae) {\n"
+        "                return;\n"
+        "            }\n"
+        "            int irq = irq_of_magic (val);\n"
+        "            ldebug(\"setting irq to %d (val=0x%x)\", irq, val);\n"
+        "            if (irq > 0) {\n"
+        "                s->irq = irq;\n"
+        "            }\n"
+        "        }\n"
+        "        break;",
+    )
+
+    # 8d. hw/audio/adlib.c: Dual-bank OPL3 (0x388-38B / 0x220-223) so Bank 1 writes
+    #     from Windows 3.1 sb16fm.drv and DOS OPL3 games never clobber Bank 0 voices.
+    adlib_c = qemu_dir / "hw" / "audio" / "adlib.c"
+    patch_replace(
+        adlib_c,
+        "FM_OPL *opl[2];",
+        "    int16_t *mixbuf;\n"
+        "    SWVoiceOut *voice;\n"
+        "    int left, pos, samples;\n"
+        "    FM_OPL *opl;\n"
+        "    PortioList port_list;",
+        "    int16_t *mixbuf;\n"
+        "    int16_t *mixbuf2;\n"
+        "    SWVoiceOut *voice;\n"
+        "    int left, pos, samples;\n"
+        "    FM_OPL *opl[2];\n"
+        "    uint8_t bank1_addr;\n"
+        "    bool opl3_mode;\n"
+        "    PortioList port_list;",
+    )
+    patch_replace(
+        adlib_c,
+        "OPLTimerOver (s->opl[0], n);",
+        "    OPLTimerOver (s->opl, n);",
+        "    OPLTimerOver (s->opl[0], n);",
+    )
+    patch_replace(
+        adlib_c,
+        "int bank = (nport & 2) ? 1 : 0;",
+        "static void adlib_write(void *opaque, uint32_t nport, uint32_t val)\n"
+        "{\n"
+        "    AdlibState *s = opaque;\n"
+        "    int a = nport & 3;\n\n"
+        "    s->active = 1;\n"
+        "    audio_be_set_active_out(s->audio_be, s->voice, 1);\n\n"
+        "    adlib_kill_timers (s);\n\n"
+        "    OPLWrite (s->opl, a, val);\n"
+        "}\n\n"
+        "static uint32_t adlib_read(void *opaque, uint32_t nport)\n"
+        "{\n"
+        "    AdlibState *s = opaque;\n"
+        "    int a = nport & 3;\n\n"
+        "    adlib_kill_timers (s);\n"
+        "    return OPLRead (s->opl, a);\n"
+        "}",
+        "static void adlib_write(void *opaque, uint32_t nport, uint32_t val)\n"
+        "{\n"
+        "    AdlibState *s = opaque;\n"
+        "    int bank = (nport & 2) ? 1 : 0;\n"
+        "    int a = nport & 1;\n\n"
+        "    s->active = 1;\n"
+        "    audio_be_set_active_out(s->audio_be, s->voice, 1);\n\n"
+        "    adlib_kill_timers (s);\n\n"
+        "    if (bank == 1) {\n"
+        "        if (a == 0) {\n"
+        "            s->bank1_addr = (uint8_t)val;\n"
+        "            OPLWrite(s->opl[1], 0, val);\n"
+        "        } else if (s->bank1_addr == 0x05) {\n"
+        "            s->opl3_mode = (val & 1) != 0;\n"
+        "        } else if (s->bank1_addr != 0x04) {\n"
+        "            OPLWrite(s->opl[1], 1, val);\n"
+        "        }\n"
+        "    } else {\n"
+        "        OPLWrite(s->opl[0], a, val);\n"
+        "    }\n"
+        "}\n\n"
+        "static uint32_t adlib_read(void *opaque, uint32_t nport)\n"
+        "{\n"
+        "    AdlibState *s = opaque;\n"
+        "    int a = nport & 1;\n\n"
+        "    adlib_kill_timers (s);\n"
+        "    return OPLRead(s->opl[0], a);\n"
+        "}",
+    )
+    patch_replace(
+        adlib_c,
+        "YM3812UpdateOne (s->opl[1], s->mixbuf2, samples);",
+        "    YM3812UpdateOne (s->opl, s->mixbuf + s->pos, samples);",
+        "    YM3812UpdateOne (s->opl[0], s->mixbuf + s->pos, samples);\n"
+        "    if (s->opl[1] && s->mixbuf2) {\n"
+        "        YM3812UpdateOne (s->opl[1], s->mixbuf2, samples);\n"
+        "        for (int i = 0; i < samples; i++) {\n"
+        "            int32_t sum = (int32_t)s->mixbuf[s->pos + i] + (int32_t)s->mixbuf2[i];\n"
+        "            if (sum > 32767) sum = 32767;\n"
+        "            else if (sum < -32768) sum = -32768;\n"
+        "            s->mixbuf[s->pos + i] = (int16_t)sum;\n"
+        "        }\n"
+        "    }",
+    )
+    patch_replace(
+        adlib_c,
+        "OPLDestroy (s->opl[i]);",
+        "    if (s->opl) {\n"
+        "        OPLDestroy (s->opl);\n"
+        "        s->opl = NULL;\n"
+        "    }\n\n"
+        "    g_free(s->mixbuf);",
+        "    for (int i = 0; i < 2; i++) {\n"
+        "        if (s->opl[i]) {\n"
+        "            OPLDestroy (s->opl[i]);\n"
+        "            s->opl[i] = NULL;\n"
+        "        }\n"
+        "    }\n\n"
+        "    g_free(s->mixbuf);\n"
+        "    g_free(s->mixbuf2);",
+    )
+    patch_replace(
+        adlib_c,
+        "s->opl[1] = OPLCreate (3579545, s->freq);",
+        "    s->opl = OPLCreate (3579545, s->freq);\n"
+        "    if (!s->opl) {\n"
+        "        error_setg (errp, \"OPLCreate %d failed\", s->freq);\n"
+        "        return;\n"
+        "    }\n"
+        "    else {\n"
+        "        OPLSetTimerHandler(s->opl, timer_handler, s);\n"
+        "        s->enabled = 1;\n"
+        "    }",
+        "    s->opl[0] = OPLCreate (3579545, s->freq);\n"
+        "    s->opl[1] = OPLCreate (3579545, s->freq);\n"
+        "    if (!s->opl[0] || !s->opl[1]) {\n"
+        "        Adlib_fini(s);\n"
+        "        error_setg (errp, \"OPLCreate %d failed\", s->freq);\n"
+        "        return;\n"
+        "    }\n"
+        "    OPLSetTimerHandler(s->opl[0], timer_handler, s);\n"
+        "    s->enabled = 1;",
+    )
+    patch_replace(
+        adlib_c,
+        "s->mixbuf2 = g_malloc0 (s->samples << SHIFT);",
+        "    s->mixbuf = g_malloc0 (s->samples << SHIFT);",
+        "    s->mixbuf = g_malloc0 (s->samples << SHIFT);\n"
+        "    s->mixbuf2 = g_malloc0 (s->samples << SHIFT);",
+    )
 
     # 9. Patched VBE 2.0 VGABIOS ROM (4F0Ah PM stub + 28-mode cap)
     src_rom = qemu_dir / "pc-bios" / "vgabios-stdvga.bin"

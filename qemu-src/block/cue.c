@@ -41,6 +41,8 @@ typedef struct BDRVCueState {
 } BDRVCueState;
 
 int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_track);
+int bdrv_cue_read_toc_raw(BlockDriverState *bs, uint8_t *buf, int msf, int session_num);
+int bdrv_cue_get_last_track(BlockDriverState *bs);
 bool bdrv_cue_find_track(BlockDriverState *bs, uint32_t lba,
                          uint8_t *track_out, uint8_t *is_audio_out,
                          uint32_t *track_start_lba_out);
@@ -150,6 +152,7 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
     bool have_end_lba = false;
     bool multi_file = false;
     uint64_t total_multi_lba = 0;
+    uint64_t pregap_total = 0;
     struct stat st;
 
     GLOBAL_STATE_CODE();
@@ -334,6 +337,14 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
                         }
                     }
                 }
+            } else if (g_ascii_strncasecmp(line, "PREGAP ", 7) == 0) {
+                char msf[32] = {0};
+                if (sscanf(line + 7, "%31s", msf) == 1) {
+                    uint64_t pg = 0;
+                    if (cue_parse_msf(msf, &pg)) {
+                        pregap_total += pg;
+                    }
+                }
             } else if (g_ascii_strncasecmp(line, "INDEX ", 6) == 0) {
                 int idx = -1;
                 char msf[32] = {0};
@@ -343,7 +354,7 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
                         if (cur_track_idx >= 0 && idx == 1) {
                             s->tracks[cur_track_idx].file_offset_lba = (uint32_t)lba;
                             s->tracks[cur_track_idx].start_lba =
-                                (uint32_t)(file_count == 1 ? lba : (cur_file_base_lba + lba));
+                                (uint32_t)((file_count == 1 ? lba : (cur_file_base_lba + lba)) + pregap_total);
                         }
                         if (cur_track == 1 && idx == 1 && file_count <= 1) {
                             start_lba = lba;
@@ -423,7 +434,7 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
     s->data_offset = data_off;
     s->start_lba = start_lba;
     s->data_sectors = data_sectors;
-    s->leadout_lba = multi_file ? (uint32_t)total_multi_lba : (uint32_t)total_raw_sectors;
+    s->leadout_lba = (uint32_t)((multi_file ? total_multi_lba : total_raw_sectors) + pregap_total);
     if (s->num_tracks > 0) {
         uint32_t last_start = s->tracks[s->num_tracks - 1].start_lba;
         if (s->leadout_lba <= last_start) {
@@ -574,6 +585,72 @@ int bdrv_cue_read_toc(BlockDriverState *bs, uint8_t *buf, int msf, int start_tra
     int len = (int)(q - buf);
     stw_be_p(buf, len - 2);
     return len;
+}
+
+int bdrv_cue_read_toc_raw(BlockDriverState *bs, uint8_t *buf, int msf, int session_num)
+{
+    BDRVCueState *s = cue_get_state(bs);
+    if (!s || s->num_tracks <= 1 || session_num > 1) {
+        return -1;
+    }
+
+    uint8_t *q = buf + 2;
+    *q++ = 1; /* first session */
+    *q++ = 1; /* last session */
+
+    /* A0: First track number */
+    *q++ = 1;
+    *q++ = s->tracks[0].is_audio ? 0x10 : 0x14;
+    *q++ = 0;
+    *q++ = 0xa0;
+    *q++ = 0; *q++ = 0; *q++ = 0; *q++ = 0;
+    *q++ = s->tracks[0].track_num;
+    *q++ = 0x00; /* CD-DA / CD-ROM */
+    *q++ = 0x00;
+
+    /* A1: Last track number */
+    *q++ = 1;
+    *q++ = s->tracks[s->num_tracks - 1].is_audio ? 0x10 : 0x14;
+    *q++ = 0;
+    *q++ = 0xa1;
+    *q++ = 0; *q++ = 0; *q++ = 0; *q++ = 0;
+    *q++ = s->tracks[s->num_tracks - 1].track_num;
+    *q++ = 0; *q++ = 0;
+
+    /* A2: Lead-out */
+    uint8_t lo[4];
+    cue_lba_to_msf(lo, s->leadout_lba);
+    *q++ = 1;
+    *q++ = s->tracks[s->num_tracks - 1].is_audio ? 0x10 : 0x14;
+    *q++ = 0;
+    *q++ = 0xa2;
+    *q++ = 0; *q++ = 0; *q++ = 0; *q++ = 0;
+    *q++ = lo[1]; *q++ = lo[2]; *q++ = lo[3];
+
+    /* Track descriptors 1..N */
+    for (int i = 0; i < s->num_tracks; i++) {
+        uint8_t tm[4];
+        cue_lba_to_msf(tm, s->tracks[i].start_lba);
+        *q++ = 1;
+        *q++ = s->tracks[i].is_audio ? 0x10 : 0x14;
+        *q++ = 0;
+        *q++ = s->tracks[i].track_num;
+        *q++ = 0; *q++ = 0; *q++ = 0; *q++ = 0;
+        *q++ = tm[1]; *q++ = tm[2]; *q++ = tm[3];
+    }
+
+    int len = (int)(q - buf);
+    stw_be_p(buf, len - 2);
+    return len;
+}
+
+int bdrv_cue_get_last_track(BlockDriverState *bs)
+{
+    BDRVCueState *s = cue_get_state(bs);
+    if (!s || s->num_tracks <= 0) {
+        return 1;
+    }
+    return s->tracks[s->num_tracks - 1].track_num;
 }
 
 bool bdrv_cue_find_track(BlockDriverState *bs, uint32_t lba,

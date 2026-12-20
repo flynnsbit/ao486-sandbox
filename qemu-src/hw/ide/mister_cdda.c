@@ -36,7 +36,7 @@ extern ssize_t bdrv_cue_read_audio_sector(BlockDriverState *bs, uint32_t lba,
 void mister_cdda_stop(IDEState *s);
 int mister_cdda_read_sub_channel(IDEState *s, uint8_t *buf);
 void mister_cdda_play_audio(IDEState *s, uint8_t *buf);
-int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf);
+int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf, int action);
 void mister_cdda_mode_select(IDEState *s, uint8_t *buf);
 void mister_cdda_mode_select_done(IDEState *s);
 
@@ -197,6 +197,19 @@ static void mister_cdda_audio_cb(void *opaque, int avail)
     }
 }
 
+static int mister_cdda_find_be_cb(Object *child, void *opaque)
+{
+    AudioBackend **out = opaque;
+    if (*out) {
+        return 0;
+    }
+    AudioBackend *be = (AudioBackend *)object_dynamic_cast(child, TYPE_AUDIO_BACKEND);
+    if (be) {
+        *out = be;
+    }
+    return 0;
+}
+
 static void mister_cdda_ensure_voice(void)
 {
     if (cdda.voice) {
@@ -210,6 +223,12 @@ static void mister_cdda_ensure_voice(void)
             error_free(err);
             err = NULL;
         }
+        Object *root = object_resolve_path("/audiodevs", NULL);
+        if (root) {
+            object_child_foreach(root, mister_cdda_find_be_cb, &cdda.audio_be);
+        }
+    }
+    if (!cdda.audio_be) {
         cdda.audio_be = audio_get_default_audio_be(&err);
         if (err) {
             error_free(err);
@@ -434,19 +453,36 @@ void mister_cdda_play_audio(IDEState *s, uint8_t *buf)
     ide_atapi_cmd_ok(s);
 }
 
-int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf)
+int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf, int action)
 {
     memset(buf, 0, 24);
     stw_be_p(&buf[0], 24 - 2);
     buf[2] = 0x70; /* Door closed, media present */
     buf[8] = MODE_PAGE_AUDIO_CTL;
     buf[9] = 14;   /* Page length = 14 bytes (bytes 10..23) */
-    buf[10] = 0x04; /* IMMED=1, SOTC=0 */
-    buf[14] = 0x00;
-    buf[15] = 0x4b; /* 75 blocks/sec */
-    for (int i = 0; i < 4; i++) {
-        buf[16 + i * 2] = cdda.port_sel[i];
-        buf[17 + i * 2] = cdda.port_vol[i];
+    if (action == 1) {
+        /* Changeable values mask */
+        buf[10] = 0x00;
+        for (int i = 0; i < 4; i++) {
+            buf[16 + i * 2] = 0x0f;
+            buf[17 + i * 2] = 0xff;
+        }
+    } else if (action == 2) {
+        /* Default values */
+        buf[10] = 0x04;
+        buf[14] = 0x00;
+        buf[15] = 0x4b;
+        buf[16] = 0x01; buf[17] = 0xff;
+        buf[18] = 0x02; buf[19] = 0xff;
+    } else {
+        /* Current values */
+        buf[10] = 0x04; /* IMMED=1, SOTC=0 */
+        buf[14] = 0x00;
+        buf[15] = 0x4b; /* 75 blocks/sec */
+        for (int i = 0; i < 4; i++) {
+            buf[16 + i * 2] = cdda.port_sel[i];
+            buf[17 + i * 2] = cdda.port_vol[i];
+        }
     }
     return 24;
 }
