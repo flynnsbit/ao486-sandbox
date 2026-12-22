@@ -1025,15 +1025,35 @@ def main() -> int:
     )
     patch_replace(
         qemu_dir / "hw" / "timer" / "i8254.c",
-        "if (!s->gate && (s->mode == 0",
+        "elapsed < 1000",
         "    d = muldiv64(qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - s->count_load_time, PIT_FREQ,\n"
         "                 NANOSECONDS_PER_SECOND);",
         "    if (!s->gate && (s->mode == 0 || s->mode == 2 || s->mode == 3 || s->mode == 4)) {\n"
         "        d = 0;\n"
         "    } else {\n"
-        "        d = muldiv64(qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - s->count_load_time, PIT_FREQ,\n"
-        "                     NANOSECONDS_PER_SECOND);\n"
+        "        int64_t elapsed = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) - s->count_load_time;\n"
+        "        if (elapsed < 1000) {\n"
+        "            elapsed = 1000;\n"
+        "        }\n"
+        "        d = muldiv64(elapsed, PIT_FREQ, NANOSECONDS_PER_SECOND);\n"
         "    }",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "audio" / "gusemu_hal.c",
+        "matches z486 gf1.v",
+        "    /* case 0x300:                      */ /* MIDI (not implemented) */\n"
+        "    /* case 0x301:                      */ /* MIDI (not implemented) */",
+        "    case 0x300:                          /* MIDI UART 6850 control (matches z486 gf1.v) */\n"
+        "        return 0x02;\n"
+        "    case 0x301:                          /* MIDI data (matches z486 gf1.v) */\n"
+        "        return 0x00;",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "audio" / "gusemu_hal.c",
+        "GUSreset readback",
+        "        /* case 0x4c: return GUSregb(GUS4cReset);   */ /* GUSreset: write only*/",
+        "        case 0x4c:\n"
+        "            return GUSregb(GUS4cReset) & 0x07;      /* GUSreset readback (matches z486 gf1.v) */",
     )
     patch_replace(
         qemu_dir / "hw" / "timer" / "i8254_common.c",

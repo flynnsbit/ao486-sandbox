@@ -213,6 +213,14 @@ static uint32_t adlib_read(void *opaque, uint32_t nport)
 {
     AdlibState *s = opaque;
 
+    /* Model 8 MHz ISA bus wait-state cycle (~1 us per OPL status read) so
+     * ISA-read busy loops (e.g. Apogee AL_DetectFM: 100x in(0x388) for 80 us Timer 1)
+     * detect OPL2/OPL3 reliably even when QEMU runs unthrottled (cycles=max). */
+    for (size_t i = 0; i < 2; ++i) {
+        if (s->ticking[i]) {
+            s->timer_exp_ns[i] -= 1000;
+        }
+    }
     adlib_check_timers (s);
     /* Only base status ports 0x388, 0x220, 0x228 return OPL3 status; A1:A0 != 00 returns 0xFF */
     if ((nport & 3) != 0) {
