@@ -890,7 +890,7 @@ def main() -> int:
         "            mister_cdda_mode_sense_audio(s, p_audio, 0);\n"
         "            memset(buf, 0, 62);\n"
         "            stw_be_p(&buf[0], 62 - 2);\n"
-        "            buf[2] = 0x70;\n"
+        "            buf[2] = atapi_medium_type(s);\n"
         "            buf[8] = MODE_PAGE_R_W_ERROR; buf[9] = 10; buf[10] = 0x05; buf[11] = 0x03;\n"
         "            memcpy(&buf[20], &p_audio[8], 16);\n"
         "            buf[36] = MODE_PAGE_CAPABILITIES; buf[37] = 24; buf[38] = 0x3b; buf[40] = 0x71;\n"
@@ -900,6 +900,54 @@ def main() -> int:
         "            break;\n"
         "        }\n"
         "        default:",
+    )
+    patch_replace(
+        atapi_path,
+        "static uint8_t atapi_medium_type(IDEState *s)",
+        "static void cmd_mode_sense(IDEState *s, uint8_t *buf)\n"
+        "{\n"
+        "    int action, code;\n"
+        "    int max_len;\n\n"
+        "    max_len = lduw_be_p(buf + 7);\n"
+        "    action = buf[2] >> 6;\n"
+        "    code = buf[2] & 0x3f;\n\n"
+        "    switch(action) {\n"
+        "    case 0: /* current values */\n"
+        "        switch(code) {\n"
+        "        case MODE_PAGE_R_W_ERROR: /* error recovery */\n"
+        "            stw_be_p(&buf[0], 16 - 2);\n"
+        "            buf[2] = 0x70;",
+        "static uint8_t atapi_medium_type(IDEState *s)\n"
+        "{\n"
+        "    if (s->tray_open) return 0x71;\n"
+        "    if (!media_present(s)) return 0x70;\n"
+        "    if (s->blk && blk_bs(s->blk) && bdrv_cue_get_last_track(blk_bs(s->blk)) > 1) return 0x03;\n"
+        "    return 0x01;\n"
+        "}\n\n"
+        "static void cmd_mode_sense(IDEState *s, uint8_t *buf)\n"
+        "{\n"
+        "    int action, code;\n"
+        "    int max_len;\n"
+        "    uint8_t med_type = atapi_medium_type(s);\n\n"
+        "    max_len = lduw_be_p(buf + 7);\n"
+        "    action = buf[2] >> 6;\n"
+        "    code = buf[2] & 0x3f;\n\n"
+        "    switch(action) {\n"
+        "    case 0: /* current values */\n"
+        "        switch(code) {\n"
+        "        case MODE_PAGE_R_W_ERROR: /* error recovery */\n"
+        "            stw_be_p(&buf[0], 16 - 2);\n"
+        "            buf[2] = med_type;",
+    )
+    patch_replace(
+        atapi_path,
+        "        case MODE_PAGE_CAPABILITIES:\n            stw_be_p(&buf[0], 30 - 2);\n            buf[2] = med_type;",
+        "        case MODE_PAGE_CAPABILITIES:\n"
+        "            stw_be_p(&buf[0], 30 - 2);\n"
+        "            buf[2] = 0x70;",
+        "        case MODE_PAGE_CAPABILITIES:\n"
+        "            stw_be_p(&buf[0], 30 - 2);\n"
+        "            buf[2] = med_type;",
     )
     patch_replace(
         atapi_path,

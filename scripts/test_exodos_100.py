@@ -29,7 +29,7 @@ import time
 from typing import Any
 import zlib
 
-SANDBOX_ROOT = Path("/Users/flynnsbit/Projects/ao486-sandbox")
+SANDBOX_ROOT = Path(__file__).resolve().parent.parent
 QEMU_BIN = SANDBOX_ROOT / "build" / "qemu-system-i386"
 CONTAINER_BIN = SANDBOX_ROOT / "build" / "exodos_container"
 BASE_ZIP = SANDBOX_ROOT / "roms" / "exodos_base.zip"
@@ -39,7 +39,9 @@ DEFAULT_SUITE = Path(
     "/Users/flynnsbit/.gemini/antigravity/brain/a9907b87-91bb-428d-804d-1c1280cfb48a/scratch/exodos_suite100.json"
 )
 
-sys.path.insert(0, "/Users/flynnsbit/Projects/ExoDOSConverter/scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+if Path("/Users/flynnsbit/Projects/ExoDOSConverter/scripts").is_dir():
+    sys.path.insert(0, "/Users/flynnsbit/Projects/ExoDOSConverter/scripts")
 from win3x_sandbox_tester import (  # type: ignore
     qmp_connect,
     qmp_cmd,
@@ -55,13 +57,26 @@ from test_exodos_zip import prepare_zip, build_qemu_cmd, _frame_stats, _looks_li
 
 
 def read_vga_text(sock: Any, tmp_bin: Path, addr: int = 0xB8000) -> list[str]:
-    """Dump 80x25 VGA/MDA text memory at addr (0xB8000 or 0xB0000) via QMP pmemsave -> 25 ASCII lines."""
+    """Dump 80x25 VGA/MDA text memory at active display page (BDA 0x044E) via QMP pmemsave."""
     try:
-        qmp_cmd(sock, "pmemsave", {"val": addr, "size": 4000, "filename": str(tmp_bin)})
+        actual_addr = addr
+        if addr == 0xB8000:
+            # Check BIOS Data Area 0x044E (2-byte active VGA video page offset, e.g. 0x1000 for Page 1)
+            try:
+                qmp_cmd(sock, "pmemsave", {"val": 0x044E, "size": 2, "filename": str(tmp_bin)})
+                b = tmp_bin.read_bytes()
+                if len(b) == 2:
+                    page_off = struct.unpack("<H", b)[0]
+                    if 0 < page_off <= 0x7000:
+                        actual_addr = 0xB8000 + page_off
+            except Exception:
+                pass
+        qmp_cmd(sock, "pmemsave", {"val": actual_addr, "size": 4000, "filename": str(tmp_bin)})
         raw = tmp_bin.read_bytes()
         if len(raw) < 4000:
             return []
         lines: list[str] = []
+        non_ascii_glyphs = 0
         for r in range(25):
             chars = []
             base = r * 160
@@ -72,8 +87,22 @@ def read_vga_text(sock: Any, tmp_bin: Path, addr: int = 0xB8000) -> list[str]:
                 elif ch in (0, 9, 255):
                     chars.append(" ")
                 else:
-                    chars.append(" ")
+                    non_ascii_glyphs += 1
+                    chars.append("#")
             lines.append("".join(chars).rstrip())
+        # If active page was empty and we checked a non-zero page, fall back to Page 0
+        if actual_addr != addr and not _nonempty_lines(lines):
+            qmp_cmd(sock, "pmemsave", {"val": addr, "size": 4000, "filename": str(tmp_bin)})
+            raw = tmp_bin.read_bytes()
+            if len(raw) >= 4000:
+                lines = []
+                for r in range(25):
+                    chars = []
+                    base = r * 160
+                    for c in range(80):
+                        ch = raw[base + c * 2]
+                        chars.append(chr(ch) if 32 <= ch < 127 else (" " if ch in (0, 9, 255) else "#"))
+                    lines.append("".join(chars).rstrip())
         return lines
     except Exception:
         return []
@@ -216,8 +245,10 @@ def score_menu_option(desc: str, prep: dict[str, Any]) -> int:
         score -= 40
     if re.search(r"\b(pc\s*speaker|internal\s*speaker|no\s*sound|nosound|silence|none|disable)\b", d):
         score -= 30
-    if re.search(r"\b(cga|hercules|monochrome|mono|ega)\b", d):
-        score -= 20
+    if re.search(r"\b(hercules|monochrome|mono)\b", d):
+        score -= 40
+    elif re.search(r"\b(cga|ega)\b", d):
+        score -= 15
     if re.search(r"\b(tandy|pcjr)\b", d):
         if (prep.get("machine") or "").lower() in ("tandy", "pcjr"):
             score += 60
@@ -229,15 +260,40 @@ def score_menu_option(desc: str, prep: dict[str, Any]) -> int:
 def choose_menu_key(lines: list[str], prep: dict[str, Any], same_count: int) -> tuple[str, str] | None:
     """Analyze live 80x25 VGA text screen and return (qmp_key, reason) or None."""
     ne = _nonempty_lines(lines)
-    if not ne:
+    if not ne or is_dos_prompt_stopped(lines):
         return None
     full = "\n".join(ne)
     low = full.lower()
 
     # Don't interrupt active DOS boot / loading unless stuck for >= 3 polls
     if same_count < 2:
-        if any(b in low for b in ("himem is testing", "starting ms-dos", "shsucdx", "ultrinit")):
+        if any(b in low for b in ("himem is testing", "starting ms-dos", "starting windows 95", "shsucdx", "mscdex", "ultrinit")):
             return None
+
+    # 0. BASIC/DOS line-buffered prompt where a digit was already typed (e.g. "Your choice? (1-4) => 1")
+    tail_line = ne[-1].lower()
+    if re.search(r"(=>|selection\s*:|choice\s*[:?])\s*[1-9a-z]+\s*$", tail_line):
+        return ("ret", "submit_input")
+
+    # 0b. Explicit single-letter video / speed / start setup prompts
+    if re.search(r"\(c\)olor\b.*\(m\)onochrome", low):
+        return ("c", "video_color:c")
+    if re.search(r"\b(?:type\s*[:-]*\s*c\s*,\s*e\s*(?:or|,)\s*v|\bvga\s*[-:=]+\s*(?:press\s+)?v\b)", low):
+        return ("v", "video_vga:v")
+    if re.search(r"\bega\s*[-:=]+\s*(?:press\s+)?e\b", low):
+        return ("e", "video_ega:e")
+    if re.search(r"\bcga\s*[-:=]+\s*(?:press\s+)?c\b", low):
+        return ("c", "video_cga:c")
+    if re.search(r"one\s+or\s+two\s+players\s*\(1/2\)", low):
+        return ("1", "players_1")
+    if re.search(r'["\']f["\']\s+if\s+you\s+have\s+a\s+fast', low):
+        return ("f", "speed_fast:f")
+    if re.search(r"press\s+y\s+to\s+start", low):
+        return ("y", "press_y_start")
+    if re.search(r"press\s+([a-z])\s+to\s+begin", low):
+        m_beg = re.search(r"press\s+([a-z])\s+to\s+begin", low)
+        assert m_beg is not None
+        return (m_beg.group(1), f"press_{m_beg.group(1)}_begin")
 
     # 1. Explicit "Press any key" / "Hit any key" / "Press ENTER" / "Press SPACE"
     if re.search(r"(press|hit)\s+(any\s+key|a\s+key|enter|return|space)", low):
@@ -246,9 +302,8 @@ def choose_menu_key(lines: list[str], prep: dict[str, Any], same_count: int) -> 
         return ("ret", "press_any_key")
 
     # 1b. Active Yes/No question on the last line (even if earlier numbered menus are still visible above it, e.g. eob1)
-    tail_line = ne[-1].lower()
-    if re.search(r"(do you wish|do you want|would you like|use your mouse|use a mouse|use mouse)\b.*\?\s*$", tail_line):
-        if re.search(r"\b(quit|exit|abort|cancel|mt-?32|roland|joystick|setup|config|reconfig|install)\b", tail_line):
+    if re.search(r"(do you wish|do you want|would you like|do you have|are you using|use your mouse|use a mouse|use mouse)\b.*\?\s*$", tail_line):
+        if re.search(r"\b(quit|exit|abort|cancel|mt-?32|roland|joystick|setup|config|reconfig|install|load an old|instructions)\b", tail_line):
             return ("n", "tail_yn:n")
         return ("y", "tail_yn:y")
 
@@ -270,8 +325,8 @@ def choose_menu_key(lines: list[str], prep: dict[str, Any], same_count: int) -> 
             if not any(ok == k for ok, _ in options):
                 options.append((k, desc))
             continue
-        # Full-line single numbered option (handles parentheses inside description like "1) VGA (256 color)" and "*4. VGA")
-        m_line = re.match(r"^\s*\*?[\[\(]?([1-9])[\]\)\.\-:]\s+(.{2,65})$", ln)
+        # Full-line single numbered option ("1) VGA", "*4. VGA", "1-HERCULES", "2...C G A")
+        m_line = re.match(r"^\s*\*?[\[\(]?([1-9])(?:[\]\)\.\-:]\s+|\.{2,}|-(?=[A-Za-z]))(.{2,65})$", ln)
         if m_line and not re.search(r"\s{3,}\*?[\[\(]?[1-9][\]\)\.\-:]\s+", m_line.group(2)):
             k = m_line.group(1)
             desc = m_line.group(2).strip()
@@ -322,8 +377,8 @@ def choose_menu_key(lines: list[str], prep: dict[str, Any], same_count: int) -> 
         k = "1" if "1" in prompt_keys else prompt_keys[0]
         return (_qmp_key_for_char(k), f"prompt:{k}")
 
-    # 4. Yes/No prompt: [Y,N], (Y/N), (Y)es or (N)o, [Y]es or [N]o
-    if re.search(r"(\[y[,/]n\]|\(y[/,]n\)|[\[\(]y[\]\)]es\s+or\s+[\[\(]n[\]\)]o|\by/n\b|\byes/no\b)", low):
+    # 4. Yes/No prompt: [Y,N], (Y/N), (Y or N), (Y)es or (N)o, [Y]es or [N]o
+    if re.search(r"(\[y[,/]n\]|\(y[/,]n\)|\(y\s+or\s+n\)|[\[\(]y[\]\)]es\s+or\s+[\[\(]n[\]\)]o|\by/n\b|\byes/no\b)", low):
         last_lines = " ".join(ne[-5:]).lower()
         if re.search(r"\b(mt-?32|roland|general\s*midi|setup|config|reconfig|install|reinstall|manual|quit|exit|modem|network|joystick|gravis|tandy|cga|aspect|shader|debug|edit|cheat|transfer|ultima\s*iv|sure)\b", last_lines):
             return ("n", "yn:n")
@@ -399,12 +454,8 @@ def test_one_game(
     td = Path(tempfile.mkdtemp(prefix=f"exo100_{short}_"))
     overlay: Path | None = None
     if prep.get("c_vhd") and Path(prep["c_vhd"]).is_file():
-        overlay = td / "overlay.qcow2"
-        subprocess.run(
-            ["qemu-img", "create", "-f", "qcow2", "-b", prep["c_vhd"], "-F", "vpc", str(overlay)],
-            check=True,
-            capture_output=True,
-        )
+        # Ephemeral cache per test: mount c.vhd directly with QEMU snapshot=on (zero qemu-img dependency!)
+        overlay = Path(prep["c_vhd"])
     wav_path = td / "audio.wav"
     qmp_sock = td / "qmp.sock"
     trace_path = td / "atapi.trace"

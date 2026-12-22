@@ -550,7 +550,14 @@ int mister_cdda_mode_sense_audio(IDEState *s, uint8_t *buf, int action)
 {
     memset(buf, 0, 24);
     stw_be_p(&buf[0], 24 - 2);
-    buf[2] = 0x70; /* Door closed, media present */
+    /* SFF-8020i Table 100 Medium Type: 0x71 open, 0x70 empty, 0x01 data, 0x03 mixed */
+    if (s && s->tray_open) {
+        buf[2] = 0x71;
+    } else if (!s || !s->blk || !blk_is_inserted(s->blk)) {
+        buf[2] = 0x70;
+    } else {
+        buf[2] = (bdrv_cue_get_leadout_lba(blk_bs(s->blk)) > 0) ? 0x03 : 0x01;
+    }
     buf[8] = MODE_PAGE_AUDIO_CTL;
     buf[9] = 14;   /* Page length = 14 bytes (bytes 10..23) */
     if (action == 1) {

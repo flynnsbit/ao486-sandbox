@@ -264,7 +264,7 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
                         s->tracks[ti].raw_sector_size = 2352;
                         if (e_point == 1) {
                             start_lba = (uint64_t)e_plba;
-                        } else if (e_point == 2 && !have_end_lba) {
+                        } else if (e_point >= 2 && s->tracks[ti].is_audio && !have_end_lba) {
                             end_lba = (uint64_t)e_plba;
                             have_end_lba = true;
                         }
@@ -495,7 +495,9 @@ static int cue_open(BlockDriverState *bs, QDict *options, int flags, Error **err
                         }
                         if (cur_track == 1 && idx == 1 && file_count <= 1) {
                             start_lba = lba;
-                        } else if (cur_track == 2 && file_count == 1 && !have_end_lba &&
+                        } else if (cur_track >= 2 && cur_track_idx >= 0 &&
+                                   s->tracks[cur_track_idx].is_audio &&
+                                   file_count == 1 && !have_end_lba &&
                                    (idx == 0 || idx == 1)) {
                             end_lba = lba;
                             have_end_lba = true;

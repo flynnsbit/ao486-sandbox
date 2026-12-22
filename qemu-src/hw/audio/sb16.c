@@ -105,6 +105,8 @@ struct SB16State {
     int e2_value;
     int e2_count;
     int e2_pending;
+    int adc_remaining;
+    uint8_t irq_delay_mask;
 
     int left_till_irq;
 
@@ -115,6 +117,7 @@ struct SB16State {
     SWVoiceOut *voice;
 
     QEMUTimer *aux_ts;
+    QEMUTimer *irq_delay_ts;
     /* mixer state */
     int mixer_nreg;
     uint8_t mixer_regs[256];
@@ -273,6 +276,16 @@ static void control (SB16State *s, int hold)
     else {
         k->release_DREQ(isa_dma, dma);
         audio_be_set_active_out(s->audio_be, s->voice, 0);
+    }
+}
+
+static void sb16_irq_delay_cb (void *opaque)
+{
+    SB16State *s = opaque;
+    if (s->irq_delay_mask) {
+        s->mixer_regs[0x82] |= s->irq_delay_mask;
+        s->irq_delay_mask = 0;
+        sb16_update_irq_line(s);
     }
 }
 
@@ -579,6 +592,10 @@ static void command (SB16State *s, uint8_t cmd)
             dsp_out_data (s, 0xff);
             goto warn;
 
+        case 0x24:              /* Single-cycle 8-bit DMA ADC (matches z486 sound_dsp.v) */
+            s->needed_bytes = 2;
+            break;
+
         case 0x35:
             qemu_log_mask(LOG_UNIMP, "0x35 - MIDI command not implemented\n");
             break;
@@ -737,9 +754,18 @@ static void command (SB16State *s, uint8_t cmd)
 
         case 0xf2:
         case 0xf3:
-            /* Real CT1741 & z486 sound_dsp.v: no reply byte on 0x22A, only raise IRQ8/16 */
-            s->mixer_regs[0x82] |= (cmd == 0xf2) ? 1 : 2;
-            sb16_update_irq_line(s);
+            /* Real CT1741 & z486 sound_dsp.v (trg_irq8 delay): no reply byte on 0x22A,
+             * and delay IRQ assertion briefly so games that clear their IRQ flag right
+             * after sending 0xF2 (e.g. Sound Images 2: Llamatron, Speedball 2) see it. */
+            s->irq_delay_mask |= (cmd == 0xf2) ? 1 : 2;
+            if (s->irq_delay_ts) {
+                timer_mod(s->irq_delay_ts,
+                          qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000);
+            } else {
+                s->mixer_regs[0x82] |= s->irq_delay_mask;
+                s->irq_delay_mask = 0;
+                sb16_update_irq_line(s);
+            }
             break;
 
         case 0xf9:
@@ -875,6 +901,15 @@ static void complete (SB16State *s)
 
         case 0x14:
             dma_cmd8 (s, 0, dsp_get_lohi (s) + 1);
+            break;
+
+        case 0x24:
+            {
+                IsaDmaClass *k = ISADMA_GET_CLASS(s->isa_dma);
+                s->adc_remaining = dsp_get_lohi (s) + 1;
+                k->hold_DREQ(s->isa_dma, s->dma);
+                k->schedule(s->isa_dma);
+            }
             break;
 
         case 0x40:
@@ -1056,6 +1091,11 @@ static void reset (SB16State *s)
     s->e2_value = 0xaa;
     s->e2_count = 0;
     s->e2_pending = 0;
+    s->adc_remaining = 0;
+    s->irq_delay_mask = 0;
+    if (s->irq_delay_ts) {
+        timer_del(s->irq_delay_ts);
+    }
 
     dsp_out_data (s, 0xaa);
     speaker (s, 0);
@@ -1182,6 +1222,7 @@ static uint32_t dsp_read(void *opaque, uint32_t nport)
         if (s->mixer_regs[0x82] & 1) {
             ack = 1;
             s->mixer_regs[0x82] &= ~1;
+            s->irq_delay_mask &= ~1;
             sb16_update_irq_line(s);
         }
         break;
@@ -1191,6 +1232,7 @@ static uint32_t dsp_read(void *opaque, uint32_t nport)
         if (s->mixer_regs[0x82] & 2) {
             ack = 1;
             s->mixer_regs[0x82] &= ~2;
+            s->irq_delay_mask &= ~2;
             sb16_update_irq_line(s);
         }
         break;
@@ -1512,6 +1554,23 @@ static int SB_read_DMA (void *opaque, int nchan, int dma_pos, int dma_len)
         return (dma_pos + 1) % dma_len;
     }
 
+    if (s->adc_remaining > 0 && nchan == s->dma && dma_len > 0) {
+        uint8_t silence[256];
+        IsaDmaClass *k = ISADMA_GET_CLASS(s->isa_dma);
+        int avail = dma_len - dma_pos;
+        int chunk = MIN(s->adc_remaining, MIN(avail, (int)sizeof(silence)));
+        memset(silence, 0x80, chunk);
+        k->write_memory(s->isa_dma, nchan, silence, dma_pos, chunk);
+        s->adc_remaining -= chunk;
+        if (s->adc_remaining <= 0) {
+            s->adc_remaining = 0;
+            k->release_DREQ(s->isa_dma, s->dma);
+            s->mixer_regs[0x82] |= 1;
+            sb16_update_irq_line(s);
+        }
+        return (dma_pos + chunk) % dma_len;
+    }
+
     if (s->block_size <= 0) {
         qemu_log_mask(LOG_GUEST_ERROR, "invalid block size=%d nchan=%d"
                       " dma_pos=%d dma_len=%d\n", s->block_size, nchan,
@@ -1730,6 +1789,7 @@ static void sb16_realizefn (DeviceState *dev, Error **errp)
     if (!s->aux_ts) {
         error_setg(errp, "warning: Could not create auxiliary timer");
     }
+    s->irq_delay_ts = timer_new_ns(QEMU_CLOCK_VIRTUAL, sb16_irq_delay_cb, s);
 
     isa_register_portio_list(isadev, &s->portio_list, s->port,
                              sb16_ioport_list, s, "sb16");

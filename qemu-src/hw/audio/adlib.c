@@ -240,8 +240,19 @@ static void timer_handler (void *opaque, int c, double interval_Sec)
     }
 
     s->ticking[n] = 1;
-    s->timer_exp_ns[n] = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) +
-                         (int64_t)(interval_Sec * (double)NANOSECONDS_PER_SECOND);
+    /* Short OPL Timer 1 detection probes (80-160 us, reg 2 = 0xFE..0xFF):
+     * Unthrottled QEMU TCG runs CPU-only delay loops (e.g. Sound Images 2
+     * `mov cx, 0xBB8; loop $` in Llamatron/Speedball 2/Viz) ~10x faster than
+     * a real 486 / z486 FPGA, so scale sub-160us detection timers to 10 us
+     * (still non-zero for immediate reads, reliably tripped after a delay loop). */
+    int64_t delay_ns = (int64_t)(interval_Sec * (double)NANOSECONDS_PER_SECOND);
+    if (n == 0 && delay_ns > 0 && delay_ns <= 160000) {
+        delay_ns /= 8;
+        if (delay_ns < 5000) {
+            delay_ns = 5000;
+        }
+    }
+    s->timer_exp_ns[n] = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + delay_ns;
 }
 
 static int write_audio (AdlibState *s, int samples)

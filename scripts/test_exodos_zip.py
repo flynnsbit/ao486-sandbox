@@ -20,14 +20,16 @@ import tempfile
 import time
 from typing import Any
 
-SANDBOX_ROOT = Path("/Users/flynnsbit/Projects/ao486-sandbox")
+SANDBOX_ROOT = Path(__file__).resolve().parent.parent
 QEMU_BIN = SANDBOX_ROOT / "build" / "qemu-system-i386"
 CONTAINER_BIN = SANDBOX_ROOT / "build" / "exodos_container"
 BASE_ZIP = SANDBOX_ROOT / "roms" / "exodos_base.zip"
 ROMS_DIR = SANDBOX_ROOT / "roms"
 EXO_ZIPS_DIR = Path("/Volumes/exodos/eXoDOS/eXo/eXoDOS")
 
-sys.path.insert(0, "/Users/flynnsbit/Projects/ExoDOSConverter/scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+if Path("/Users/flynnsbit/Projects/ExoDOSConverter/scripts").is_dir():
+    sys.path.insert(0, "/Users/flynnsbit/Projects/ExoDOSConverter/scripts")
 from win3x_sandbox_tester import (  # type: ignore
     qmp_connect,
     qmp_cmd,
@@ -91,6 +93,11 @@ def prepare_zip(
     return data
 
 
+def _qesc(p: Any) -> str:
+    """Escape commas for QEMU -drive file= option strings."""
+    return str(p).replace(",", ",,")
+
+
 def build_qemu_cmd(
     prep: dict[str, Any],
     overlay: Path | None,
@@ -110,6 +117,8 @@ def build_qemu_cmd(
         "-m", str(mem_mb),
         "-L", str(ROMS_DIR),
     ]
+    if (SANDBOX_ROOT / "qemu-11.1.4" / "pc-bios").is_dir():
+        cmd += ["-L", str(SANDBOX_ROOT / "qemu-11.1.4" / "pc-bios")]
     if Path("/opt/homebrew/share/qemu").is_dir():
         cmd += ["-L", "/opt/homebrew/share/qemu"]
 
@@ -134,17 +143,22 @@ def build_qemu_cmd(
         "-device", "mister-sysctl",
         "-serial", "none",
         "-parallel", "none",
+        "-nic", "none",
     ]
     if prep.get("gus"):
         gus_irq = int(prep.get("gus_irq") or 5)
         cmd += ["-device", f"gus,audiodev=aud0,irq={gus_irq},dma=3,iobase=0x240"]
 
     if overlay:
-        cmd += ["-drive", f"file={overlay},format=qcow2,if=ide,index=0,media=disk,backing.file.locking=off"]
+        ov = _qesc(overlay)
+        if str(overlay).lower().endswith(".qcow2"):
+            cmd += ["-drive", f"file={ov},format=qcow2,if=ide,index=0,media=disk,backing.file.locking=off"]
+        else:
+            cmd += ["-drive", f"file={ov},format=vpc,snapshot=on,if=ide,index=0,media=disk"]
 
     flps = prep.get("floppies") or []
     if flps and Path(flps[0]).is_file():
-        cmd += ["-drive", f"file={flps[0]},format=raw,if=floppy,index=0,media=disk"]
+        cmd += ["-drive", f"file={_qesc(flps[0])},format=raw,if=floppy,index=0,media=disk"]
     else:
         cmd += ["-drive", "if=floppy,index=0,media=disk"]
 
@@ -152,7 +166,7 @@ def build_qemu_cmd(
     if cds and Path(cds[0]).is_file():
         cd0 = cds[0]
         fmt = "cue" if cd0.lower().endswith((".cue", ".ccd")) else "raw"
-        cmd += ["-drive", f"file={cd0},format={fmt},if=ide,index=2,media=cdrom,readonly=on"]
+        cmd += ["-drive", f"file={_qesc(cd0)},format={fmt},if=ide,index=2,media=cdrom,readonly=on"]
     else:
         cmd += ["-drive", "if=ide,index=2,media=cdrom"]
 
@@ -168,7 +182,7 @@ def build_qemu_cmd(
         if m_cyc:
             cyc_n = int(m_cyc.group(0))
             if 1 <= cyc_n <= 35000:
-                shift = 3 if cyc_n >= 10000 else (5 if cyc_n >= 2500 else 6)
+                shift = 3 if cyc_n >= 10000 else 4
                 cmd += ["-icount", f"shift={shift},align=off"]
 
     if qmp_sock:
