@@ -1056,6 +1056,29 @@ def main() -> int:
         "            return GUSregb(GUS4cReset) & 0x07;      /* GUSreset readback (matches z486 gf1.v) */",
     )
     patch_replace(
+        qemu_dir / "hw" / "audio" / "gusemu_hal.c",
+        "real GF1: reg 0x42 aligns byte offset to 16B boundary",
+        "            case 0x42:         /* DramDMAmemPosReg */\n"
+        "                GUSregw(GUS42DMAStart) = (GUSregw(GUS42DMAStart) & readmask) | writedata;\n"
+        "                GUSregb(GUS50DMAHigh) &= 0xf; /* full accuracy not needed */\n"
+        "                break;",
+        "            case 0x42:         /* DramDMAmemPosReg */\n"
+        "                GUSregw(GUS42DMAStart) = (GUSregw(GUS42DMAStart) & readmask) | writedata;\n"
+        "                GUSregb(GUS50DMAHigh) = 0; /* real GF1: reg 0x42 aligns byte offset to 16B boundary */\n"
+        "                break;",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "audio" / "gusemu_hal.c",
+        "unsigned int new_off = (unsigned int)(GUSregb(GUS50DMAHigh) & 0xf) + count;",
+        "    GUSregw(GUS42DMAStart) += (uint16_t) (count >> 4); /* ToDo: add carry? */\n"
+        "    GUSregb(GUS50DMAHigh)   = (uint8_t) ((count + GUSregb(GUS50DMAHigh)) & 0xf);",
+        "    {\n"
+        "        unsigned int new_off = (unsigned int)(GUSregb(GUS50DMAHigh) & 0xf) + count;\n"
+        "        GUSregw(GUS42DMAStart) += (uint16_t)(new_off >> 4);\n"
+        "        GUSregb(GUS50DMAHigh)   = (uint8_t)(new_off & 0xf);\n"
+        "    }",
+    )
+    patch_replace(
         qemu_dir / "hw" / "timer" / "i8254_common.c",
         "if (!s->gate) {",
         "int pit_get_out(PITChannelState *s, int64_t current_time)\n{\n    uint64_t d;\n    int out;",

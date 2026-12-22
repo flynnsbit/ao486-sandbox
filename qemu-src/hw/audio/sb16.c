@@ -399,7 +399,8 @@ static void dma_cmd8 (SB16State *s, int mask, int dma_len)
 
     continue_dma8 (s);
     if (!s->dma_auto && s->block_size > 0 && s->block_size <= 64 && s->aux_ts) {
-        timer_mod(s->aux_ts, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000);
+        int64_t delay_ns = (s->block_size <= 4) ? 1000 : 10000;
+        timer_mod(s->aux_ts, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + delay_ns);
     }
 }
 
@@ -486,7 +487,8 @@ static void dma_cmd (SB16State *s, uint8_t cmd, uint8_t d0, int dma_len)
 
     control (s, 1);
     if (!s->dma_auto && s->block_size > 0 && s->block_size <= 64 && s->aux_ts) {
-        timer_mod(s->aux_ts, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000);
+        int64_t delay_ns = (s->block_size <= 4) ? 1000 : 10000;
+        timer_mod(s->aux_ts, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + delay_ns);
     }
 }
 

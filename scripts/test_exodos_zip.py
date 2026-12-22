@@ -113,12 +113,8 @@ def build_qemu_cmd(
     if Path("/opt/homebrew/share/qemu").is_dir():
         cmd += ["-L", "/opt/homebrew/share/qemu"]
 
-    mach = (prep.get("machine") or "svga_s3").lower()
-    if mach in ("svga_et4000", "svga_et3000"):
-        cmd += ["-vga", "std"]
-    else:
-        # S3 Trio64 matches eXoDOS.rbf default (93% of eXoDOS v6 uses svga_s3)
-        cmd += ["-vga", "none", "-device", "s3-trio64"]
+    # Always use S3 Trio64 (matching real MiSTer eXoDOS_20261221.rbf silicon!)
+    cmd += ["-vga", "none", "-device", "s3-trio64"]
 
     if interactive:
         cmd += ["-display", "cocoa,zoom-to-fit=on", "-audiodev", "coreaudio,id=aud0"]
