@@ -93,7 +93,8 @@ def build_qemu_cmd(
     ]
     if Path("/opt/homebrew/share/qemu").is_dir():
         cmd += ["-L", "/opt/homebrew/share/qemu"]
-    cmd += ["-vga", "none", "-device", "s3-vision864"]
+    vga_dev = "s3-trio64" if prep.get("video_card") == 1 else "s3-vision864"
+    cmd += ["-vga", "none", "-device", vga_dev]
 
     if interactive:
         cmd += ["-display", "cocoa,zoom-to-fit=on", "-audiodev", "coreaudio,id=aud0"]
