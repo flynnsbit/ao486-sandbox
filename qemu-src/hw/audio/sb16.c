@@ -33,6 +33,7 @@
 extern void mister_cdda_set_sb_vol(uint32_t gain_l, uint32_t gain_r);
 extern void mister_opl3_set_sb_vol(uint32_t gain_l, uint32_t gain_r);
 extern void mister_pcspk_set_sb_vol(uint32_t gain);
+extern int64_t mister_isa_pace_io(void);
 void mister_sb16_set_mpu_irq(bool level);
 #include "qemu/error-report.h"
 #include "qemu/host-utils.h"
@@ -107,6 +108,7 @@ struct SB16State {
     int e2_pending;
     int adc_remaining;
     uint8_t irq_delay_mask;
+    int64_t irq_delay_exp_ns;
 
     int left_till_irq;
 
@@ -285,7 +287,19 @@ static void sb16_irq_delay_cb (void *opaque)
     if (s->irq_delay_mask) {
         s->mixer_regs[0x82] |= s->irq_delay_mask;
         s->irq_delay_mask = 0;
+        s->irq_delay_exp_ns = 0;
         sb16_update_irq_line(s);
+    }
+}
+
+static inline void sb16_check_irq_delay(SB16State *s)
+{
+    if (s->irq_delay_mask && s->irq_delay_exp_ns > 0 &&
+        qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) >= s->irq_delay_exp_ns) {
+        if (s->irq_delay_ts) {
+            timer_del(s->irq_delay_ts);
+        }
+        sb16_irq_delay_cb(s);
     }
 }
 
@@ -755,12 +769,13 @@ static void command (SB16State *s, uint8_t cmd)
         case 0xf2:
         case 0xf3:
             /* Real CT1741 & z486 sound_dsp.v (trg_irq8 delay): no reply byte on 0x22A,
-             * and delay IRQ assertion briefly so games that clear their IRQ flag right
-             * after sending 0xF2 (e.g. Sound Images 2: Llamatron, Speedball 2) see it. */
+             * and delay IRQ assertion ~50 us so games that unmask PIC / clear their IRQ
+             * flag right after sending 0xF2 (e.g. Sound Images 2: Llamatron, Speedball 2)
+             * always observe the IRQ cleanly. */
             s->irq_delay_mask |= (cmd == 0xf2) ? 1 : 2;
             if (s->irq_delay_ts) {
-                timer_mod(s->irq_delay_ts,
-                          qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000);
+                s->irq_delay_exp_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 50000;
+                timer_mod(s->irq_delay_ts, s->irq_delay_exp_ns);
             } else {
                 s->mixer_regs[0x82] |= s->irq_delay_mask;
                 s->irq_delay_mask = 0;
@@ -1093,6 +1108,7 @@ static void reset (SB16State *s)
     s->e2_pending = 0;
     s->adc_remaining = 0;
     s->irq_delay_mask = 0;
+    s->irq_delay_exp_ns = 0;
     if (s->irq_delay_ts) {
         timer_del(s->irq_delay_ts);
     }
@@ -1108,6 +1124,8 @@ static void dsp_write(void *opaque, uint32_t nport, uint32_t val)
     SB16State *s = opaque;
     int iport;
 
+    (void)mister_isa_pace_io();
+    sb16_check_irq_delay(s);
     iport = nport - s->port;
 
     ldebug("write 0x%x <- 0x%x", nport, val);
@@ -1186,6 +1204,8 @@ static uint32_t dsp_read(void *opaque, uint32_t nport)
     SB16State *s = opaque;
     int iport, retval, ack = 0;
 
+    (void)mister_isa_pace_io();
+    sb16_check_irq_delay(s);
     iport = nport - s->port;
 
     switch (iport) {
@@ -1306,6 +1326,7 @@ static void mixer_write_indexb(void *opaque, uint32_t nport, uint32_t val)
 {
     SB16State *s = opaque;
     (void) nport;
+    (void)mister_isa_pace_io();
     s->mixer_nreg = val;
 }
 
@@ -1314,6 +1335,7 @@ static void mixer_write_datab(void *opaque, uint32_t nport, uint32_t val)
     SB16State *s = opaque;
 
     (void) nport;
+    (void)mister_isa_pace_io();
     ldebug("mixer_write [0x%x] <- 0x%x", s->mixer_nreg, val);
 
     switch (s->mixer_nreg) {
@@ -1457,6 +1479,8 @@ static uint32_t mixer_read(void *opaque, uint32_t nport)
     SB16State *s = opaque;
 
     (void) nport;
+    (void)mister_isa_pace_io();
+    sb16_check_irq_delay(s);
     if (s->mixer_nreg == 0x82) {
         return 0x20 | (s->mixer_regs[0x82] & 0x07);
     }

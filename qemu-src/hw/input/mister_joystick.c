@@ -16,6 +16,8 @@
 #include "qemu/timer.h"
 #include "qom/object.h"
 
+extern int64_t mister_isa_pace_io(void);
+
 #define TYPE_MISTER_JOYSTICK "mister-joystick"
 OBJECT_DECLARE_SIMPLE_TYPE(MisterJoystickState, MISTER_JOYSTICK)
 
@@ -39,7 +41,17 @@ static int64_t axis_duration_ns(uint8_t pos)
 static uint64_t mister_joystick_read(void *opaque, hwaddr addr, unsigned size)
 {
     MisterJoystickState *s = opaque;
+    /* 8 MHz ISA bus pacing (12 BCLKs = 1.5 us per 0x201 access, matching
+     * z486_MiSTer/src/iobus_adapter.sv: prevents ~10x polling overflow in Timed mode). */
+    int64_t isa_shortfall = mister_isa_pace_io();
     int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+    if (isa_shortfall > 0) {
+        for (int i = 0; i < 4; i++) {
+            if (s->expire_ns[i] > now) {
+                s->expire_ns[i] -= isa_shortfall;
+            }
+        }
+    }
     uint8_t val = (uint8_t)((~s->buttons & 0x0F) << 4);
     for (int i = 0; i < 4; i++) {
         bool axis_dis = (i < 2) ? ((s->disabled_mask & 1) != 0) : ((s->disabled_mask & 2) != 0);
@@ -53,6 +65,7 @@ static uint64_t mister_joystick_read(void *opaque, hwaddr addr, unsigned size)
 static void mister_joystick_write(void *opaque, hwaddr addr, uint64_t val, unsigned size)
 {
     MisterJoystickState *s = opaque;
+    (void)mister_isa_pace_io();
     int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
     for (int i = 0; i < 4; i++) {
         s->expire_ns[i] = now + axis_duration_ns(s->axis_pos[i]);

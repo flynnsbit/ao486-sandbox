@@ -10,8 +10,9 @@ A local macOS/Linux 486 emulator sandbox tuned to match **MiSTer FPGA `ao486_MiS
 | **RAM / Bus / LPT** | 32–256 MB SDRAM, ISA-only, no LPT1 IRQ 7 conflict | `-m 32 -parallel none` (frees IRQ 7 cleanly for SB16) |
 | **VGA & Retrace** | ET4000/Bochs SVGA (active graphics mode not blanked when `ar_index` bit 5 = 0; real VBlank timing) | `-vga std,retrace=precise` + `hw/display/vga.c` (CR10 + bounds + `post_load` refresh + ET4000 PAS graphics fix for Dynamix `SX.OVL` titles like *TIM 1/2*) |
 | **VBE 2.0 / VGABIOS** | Bochs-derived `boot1.rom` (~28 DOS SVGA modes, VBE 2.0 PM bank/palette) | `roms/vgabios-ao486.bin` (patched SeaVGABIOS with 32-bit VBE 2.0 `INT 10h AX=4F0Ah` `SetWindow`/`SetDisplayStart`/`SetPaletteData` + 28-mode classic DOS cap fixing *Warcraft II* & VBE 2.0 DOS/4GW games) |
-| **S3 Vision864 / Trio64 (`z486` Win3x)** | `z486_MiSTer` (`exodos-win3x-s3accel`) S3 Vision864 + 8514/A 2D accelerator + 64×64 HGC | `--vga s3` (`-vga none -device s3-vision864` or `s3-trio64`, `qemu-src/hw/display/s3_vga.c`): full S3 CR2D..CR6F, SR08..SR1F, SDAC `0x3C6`, LFB + 64 KB banking (`CR35/CR51/CR6A`), 8514/A I/O + `0xA0000` MMIO + packed MMIO 2D engine (`RECT`/`BITBLT`/`PATBLT`/`LINE`/`SSV`/`PIX_TRANS`), and 64×64 2bpp HGC — runs untouched eXoWin3x `S3VSND.DRV` + `VDDS3VSN.386` + `fastmmio=on` natively |
-| **Sound Blaster 16** | CT1741 DSP v4.05 (`A220 I7 D1 H5`), OPL2/3, 16-bit PCM fallback to 8-bit DMA when mixer `0x81` clears HDMA bits | `-device sb16,irq=7,dma=1,dma16=5` + `-device adlib` + `hw/audio/sb16.c` (DSP `0xE2` DMA ID, 50µs physical-rate probe timer, CT1741 8-bit DMA fallback + `fmt_bits==16` IRQ bit fixing *The Horde*, Miles AIL, Sierra `AUDBLAST.DRV`) |
+| **ET4000AX SVGA (`z486` `20261222`)** | `z486_MiSTer` `video_card_mode=0` Tseng ET4000AX + 2 MB VRAM + STG1700/AT&T HiColor DAC + `boot1.rom` V8.00N | `--vga et4000ax` (`-vga none -device et4000ax`, `qemu-src/hw/display/et4000_vga.c`): real Tseng V8.00N VBIOS (`roms/et4000ax.rom`), `0x3BF`/`0x3D8` KEY, `0x3CD`/`0x3CB` dual-aperture 2 MB banking (`0x33->0x11` AX identity), `SR06..07`, `CR31..37/3F`, `AR16..17`, `0x3C6` 4-read HiColor DAC (15/16/24bpp), auto-selected by `machine=svga_et4000`/`svga_et3000` |
+| **S3 Vision864 / Trio64 (`z486` Win3x/DOS)** | `z486_MiSTer` (`exodos-win3x-s3accel` / `exodos-native`) S3 Vision864/Trio64 + 8514/A 2D accelerator + 64×64 HGC | `--vga s3` (`-vga none -device s3-vision864` or `s3-trio64`, `qemu-src/hw/display/s3_vga.c`): full S3 CR2D..CR6F, SR08..SR1F, SDAC `0x3C6`, LFB + 64 KB banking (`CR35/CR51/CR6A`), 8514/A I/O + `0xA0000` MMIO + packed MMIO 2D engine (`RECT`/`BITBLT`/`PATBLT`/`LINE`/`SSV`/`PIX_TRANS`), and 64×64 2bpp HGC — runs untouched eXoWin3x `S3VSND.DRV` + `VDDS3VSN.386` + `fastmmio=on` natively |
+| **Sound Blaster 16 / OPL3 / Gameport ISA Pacing** | CT1741 DSP v4.05 (`A220 I7 D1 H5`), Dual-Bank OPL3, IBM PC Gameport (`0x201`), 8 MHz ISA bus pacing (`12 BCLKs = 1.5 µs` on `0x388–38B`, `0x220–22F`, `0x201` in `iobus_adapter.sv`) | `-device sb16,irq=7,dma=1,dma16=5` + `-device adlib` + `-device mister-joystick` + `hw/misc/mister_sysctl.c` (`mister_isa_pace_io()` 1.5 µs 8 MHz ISA cycle pacing preventing timed-mode Gameport ~10× overflow & SB/OPL polling races, DSP `0xE2` DMA ID, CT1741 8-bit DMA fallback, Dual-Bank OPL3 4-op synthesis) |
 | **CD-ROM & CD-DA** | ATAPI secondary master, multi-track ISO/BIN+CUE TOC, Red Book CD-Audio | `block/cue.c` + `hw/ide/atapi.c` (zero-copy `.cue`/`.bin`/`.ccd`/`.img`, one-shot `UNIT_ATTENTION` for `XCDROM.SYS`, multi-track CUE TOC + MMC-2 `format=1`, advancing 75 fps `atapi_cdda` `0x42/0x45/0x47/0x4B/0x4E`) |
 | **MiSTer Image Swap** | ATA vendor cmd `0xFA` (`IMGSET.EXE` / `imgtry.bat`) | `hw/ide/mister_imgset.c` native ATA `0xFA` handler resolving paths under `MISTER_AO486_HOME` with JSONL telemetry |
 
@@ -55,7 +56,10 @@ Build `build/qemu-system-i386` and `roms/vgabios-ao486.bin`:
 # Standard MiSTer AO486 DOS pack (ET4000/Bochs SVGA)
 python3 ao486_sandbox.py --vhd /path/to/MyPack.vhd --interactive
 
-# Native S3 Vision864 (z486_MiSTer eXoWin3x parity — runs untouched S3VSND.DRV + fastmmio=on)
+# Native Tseng ET4000AX (z486_MiSTer video_card_mode=0 — place boot1.rom into roms/et4000ax.rom)
+python3 ao486_sandbox.py --vhd /path/to/MyPack.vhd --vga et4000ax --interactive
+
+# Native S3 Vision864 / Trio64 (z486_MiSTer eXoWin3x / eXoDOS parity — runs untouched S3VSND.DRV + fastmmio=on)
 # Place Phoenix S3 VBIOS ROMs from PCem-ROMs into roms/s3-vision864.rom (bahamas64.bin)
 # and/or roms/s3-trio64.rom (86c764x1.bin).
 python3 ao486_sandbox.py --vhd /path/to/eXoWin3x_Top100.vhd --vga s3 --interactive

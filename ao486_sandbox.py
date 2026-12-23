@@ -527,12 +527,17 @@ class QmpVm:
             "-parallel",
             "none",
         ]
-        if self.vga in ("s3", "s3-vision864", "s3-trio64"):
-            s3_dev = "s3-vision864" if self.vga in ("s3", "s3-vision864") else "s3-trio64"
+        if self.vga in ("s3", "s3-vision864", "s3-trio64", "et4000", "et4000ax"):
+            if self.vga in ("et4000", "et4000ax"):
+                vga_dev = "et4000ax"
+            elif self.vga in ("s3", "s3-vision864"):
+                vga_dev = "s3-vision864"
+            else:
+                vga_dev = "s3-trio64"
             cmd += ["-L", str(SANDBOX_ROOT / "roms")]
             if pathlib.Path("/opt/homebrew/share/qemu").is_dir():
                 cmd += ["-L", "/opt/homebrew/share/qemu"]
-            cmd += ["-vga", "none", "-device", s3_dev]
+            cmd += ["-vga", "none", "-device", vga_dev]
         else:
             cmd += ["-vga", self.vga]
             if self.vga.startswith("std") and VGABIOS_ROM.is_file():

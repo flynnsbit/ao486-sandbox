@@ -9,10 +9,62 @@
  *   - 0x888F (R): 0xFF (all 8 speed selectors supported)
  */
 #include "qemu/osdep.h"
+#include "exec/icount.h"
 #include "hw/isa/isa.h"
 #include "hw/core/qdev-properties.h"
 #include "migration/vmstate.h"
+#include "qemu/timer.h"
 #include "qom/object.h"
+
+/*
+ * Shared 8 MHz ISA bus wait-state pacing (12 BCLKs = 1.5 us = 1500 ns per I/O),
+ * matching z486_MiSTer/src/iobus_adapter.sv:110-125 (OPL_ISA_BCLKS = 12):
+ *   - 0x388-0x38B: AdLib / OPL3
+ *   - 0x220-0x22F: Sound Blaster 16 (OPL/Mixer/DSP)
+ *   - 0x201:       IBM PC Gameport / Joystick (prevents ~10x polling overflow in Timed mode)
+ *
+ * In normal TCG mode (!icount_enabled()), QEMU_CLOCK_VIRTUAL is monotonic real time,
+ * so pacing by 1500 ns (strictly bounded by REALTIME) genuinely advances PIT, OPL3,
+ * SB16, Gameport, and VGA retrace clocks by one 12-BCLK ISA bus cycle.
+ * Under -icount, QEMU_CLOCK_VIRTUAL only advances on guest instructions, so we never
+ * spin and instead return the 1500 ns shortfall for device-local timers to apply.
+ */
+int64_t mister_isa_pace_io(void);
+int64_t mister_isa_pace_io(void)
+{
+    static int64_t last_vt_ns;
+    const int64_t pace_ns = 1500;
+    int64_t vt0 = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+
+    if (icount_enabled()) {
+        last_vt_ns = vt0;
+        return pace_ns;
+    }
+
+    /* Enforce a minimum 1500 ns (12 BCLK @ 8 MHz) cadence across consecutive
+     * paced ISA transactions (accounting for QEMU's own I/O exit latency rather
+     * than stacking 1.5 us on top of it). */
+    if (last_vt_ns == 0 || vt0 < last_vt_ns) {
+        last_vt_ns = vt0;
+        return 0;
+    }
+    int64_t elapsed = vt0 - last_vt_ns;
+    if (elapsed >= pace_ns) {
+        last_vt_ns = vt0;
+        return 0;
+    }
+    int64_t rem = pace_ns - elapsed;
+    int64_t vt_target = last_vt_ns + pace_ns;
+    int64_t rt_limit = qemu_clock_get_ns(QEMU_CLOCK_REALTIME) + rem;
+    int64_t vt_now;
+    while ((vt_now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL)) < vt_target) {
+        if (qemu_clock_get_ns(QEMU_CLOCK_REALTIME) >= rt_limit) {
+            break;
+        }
+    }
+    last_vt_ns = vt_now;
+    return (vt_now < vt_target) ? (vt_target - vt_now) : 0;
+}
 
 #define TYPE_MISTER_SYSCTL "mister-sysctl"
 OBJECT_DECLARE_SIMPLE_TYPE(MisterSysctlState, MISTER_SYSCTL)

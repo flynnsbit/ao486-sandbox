@@ -181,6 +181,7 @@ def main() -> int:
         "hw/input/mister_joystick.c",
         "hw/misc/mister_sysctl.c",
         "hw/display/s3_vga.c",
+        "hw/display/et4000_vga.c",
     ):
         src = repo_root / "qemu-src" / rel
         dst = qemu_dir / rel
@@ -215,12 +216,18 @@ def main() -> int:
     else:
         print("  [ok] meson.build already patched (mister_cdda.c)")
 
-    # 3b. hw/display/meson.build (S3 Vision864 / Trio64 SVGA + 8514/A 2D accelerator)
+    # 3b. hw/display/meson.build (S3 Vision864 / Trio64 + Tseng ET4000AX SVGA)
     patch_replace(
         qemu_dir / "hw" / "display" / "meson.build",
         "s3_vga.c",
         "system_ss.add(when: 'CONFIG_VGA_PCI', if_true: files('vga-pci.c'))",
         "system_ss.add(when: 'CONFIG_VGA_PCI', if_true: files('vga-pci.c', 's3_vga.c'))",
+    )
+    patch_replace(
+        qemu_dir / "hw" / "display" / "meson.build",
+        "et4000_vga.c",
+        "system_ss.add(when: 'CONFIG_VGA_ISA', if_true: files('vga-isa.c'))",
+        "system_ss.add(when: 'CONFIG_VGA_ISA', if_true: files('vga-isa.c', 'et4000_vga.c'))",
     )
 
     # 3c. hw/audio/meson.build (MiSTer z486 MPU-401 UART MIDI interface at 0x330-0x331)

@@ -37,6 +37,8 @@
 #define ADLIB_DESC "Yamaha YM3812 (OPL2)"
 
 #include "qemu/timer.h"
+#include "exec/icount.h"
+extern int64_t mister_isa_pace_io(void);
 
 #define ldebug(fmt, ...) do { \
         if (DEBUG) { \
@@ -118,6 +120,15 @@ static void adlib_write(void *opaque, uint32_t nport, uint32_t val)
     AdlibState *s = opaque;
     int bank = (nport & 2) ? 1 : 0;
     int a = nport & 1;
+
+    int64_t isa_shortfall = mister_isa_pace_io();
+    if (isa_shortfall > 0) {
+        for (size_t i = 0; i < 2; ++i) {
+            if (s->ticking[i]) {
+                s->timer_exp_ns[i] -= isa_shortfall;
+            }
+        }
+    }
 
     s->active = 1;
     audio_be_set_active_out(s->audio_be, s->voice, 1);
@@ -213,12 +224,14 @@ static uint32_t adlib_read(void *opaque, uint32_t nport)
 {
     AdlibState *s = opaque;
 
-    /* Model 8 MHz ISA bus wait-state cycle (~1 us per OPL status read) so
-     * ISA-read busy loops (e.g. Apogee AL_DetectFM: 100x in(0x388) for 80 us Timer 1)
-     * detect OPL2/OPL3 reliably even when QEMU runs unthrottled (cycles=max). */
-    for (size_t i = 0; i < 2; ++i) {
-        if (s->ticking[i]) {
-            s->timer_exp_ns[i] -= 1000;
+    /* 8 MHz ISA bus pacing (12 BCLKs = 1.5 us per OPL port access, matching
+     * z486_MiSTer/src/iobus_adapter.sv OPL_ISA_BCLKS=12). */
+    int64_t isa_shortfall = mister_isa_pace_io();
+    if (isa_shortfall > 0) {
+        for (size_t i = 0; i < 2; ++i) {
+            if (s->ticking[i]) {
+                s->timer_exp_ns[i] -= isa_shortfall;
+            }
         }
     }
     adlib_check_timers (s);
@@ -240,13 +253,14 @@ static void timer_handler (void *opaque, int c, double interval_Sec)
     }
 
     s->ticking[n] = 1;
-    /* Short OPL Timer 1 detection probes (80-160 us, reg 2 = 0xFE..0xFF):
-     * Unthrottled QEMU TCG runs CPU-only delay loops (e.g. Sound Images 2
-     * `mov cx, 0xBB8; loop $` in Llamatron/Speedball 2/Viz) ~10x faster than
-     * a real 486 / z486 FPGA, so scale sub-160us detection timers to 10 us
-     * (still non-zero for immediate reads, reliably tripped after a delay loop). */
+    /* Real hardware OPL3 Timer 1 = 80 us/tick, Timer 2 = 320 us/tick.
+     * In unthrottled QEMU TCG (!icount_enabled()), CPU-only delay loops
+     * (e.g. Sound Images 2 `mov cx, 0xBB8; loop $` in Llamatron/Speedball 2/Viz)
+     * run ~8-10x faster than a real 486 / z486 FPGA, so scale sub-160us
+     * detection timers to 10 us in unthrottled mode (still > 1.5 us ISA read
+     * so immediate status reads return 0x00, while CPU delay loops trip 0xC0). */
     int64_t delay_ns = (int64_t)(interval_Sec * (double)NANOSECONDS_PER_SECOND);
-    if (n == 0 && delay_ns > 0 && delay_ns <= 160000) {
+    if (!icount_enabled() && n == 0 && delay_ns > 0 && delay_ns <= 160000) {
         delay_ns /= 8;
         if (delay_ns < 5000) {
             delay_ns = 5000;

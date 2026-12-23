@@ -19,8 +19,9 @@ build/
 *.jsonl
 *.log
 
-# Copyrighted third-party S3 VBIOS ROMs & DOS/Win3x base containers (supplied locally)
+# Copyrighted third-party VBIOS ROMs & DOS/Win3x base containers (supplied locally)
 roms/s3-*.rom
+roms/et4000*.rom
 roms/*.zip
 roms/*.bin
 

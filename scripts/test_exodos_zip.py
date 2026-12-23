@@ -122,8 +122,17 @@ def build_qemu_cmd(
     if Path("/opt/homebrew/share/qemu").is_dir():
         cmd += ["-L", "/opt/homebrew/share/qemu"]
 
-    # Always use S3 Trio64 (matching real MiSTer eXoDOS_20261221.rbf silicon!)
-    cmd += ["-vga", "none", "-device", "s3-trio64"]
+    # Auto-select video card & matching VBIOS from dosbox.conf machine=
+    # (1:1 parity with Main_MiSTer/support/x86/x86.cpp:460-463 and z486_MiSTer 20261222!)
+    mach = (prep.get("machine") or "").lower().strip()
+    if mach in ("svga_et4000", "svga_et3000"):
+        cmd += ["-vga", "none", "-device", "et4000ax"]
+    elif mach == "vgaonly":
+        cmd += ["-vga", "std"]
+        if (ROMS_DIR / "vgabios-ao486.bin").is_file():
+            cmd += ["-global", f"VGA.romfile={ROMS_DIR / 'vgabios-ao486.bin'}"]
+    else:
+        cmd += ["-vga", "none", "-device", "s3-trio64"]
 
     if interactive:
         cmd += ["-display", "cocoa,zoom-to-fit=on", "-audiodev", "coreaudio,id=aud0"]

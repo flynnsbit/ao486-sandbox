@@ -451,7 +451,7 @@ def test_one_game(
         ]
         if Path("/opt/homebrew/share/qemu").is_dir():
             cmd += ["-L", "/opt/homebrew/share/qemu"]
-        if vga_mode in ("s3-vision864", "s3-trio64"):
+        if vga_mode in ("s3-vision864", "s3-trio64", "et4000ax"):
             cmd += ["-vga", "none", "-device", vga_mode]
         else:
             cmd += ["-vga", vga_mode]
@@ -675,7 +675,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=55.0)
     ap.add_argument("--filter", default="")
-    ap.add_argument("--vga", default="s3-vision864", choices=["s3-vision864", "s3-trio64", "std"])
+    ap.add_argument("--vga", default="s3-vision864", choices=["s3-vision864", "s3-trio64", "et4000ax", "std"])
     ap.add_argument("--resume", action="store_true", help="Resume from existing results.jsonl / report.json")
     args = ap.parse_args()
 

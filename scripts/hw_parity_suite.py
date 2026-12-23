@@ -433,9 +433,9 @@ def build_hwprobe_com() -> bytes:
     a.emit(0x88, 0xC8); ser_hex8_al()
     a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
 
-    # DSP 0xF2 force 8-bit IRQ -> check mixer 0x82 bit 0 (0x21), then ack via 0x22E
+    # DSP 0xF2 force 8-bit IRQ -> wait >=50us -> check mixer 0x82 bit 0 (0x21), then ack via 0x22E
     a.mov_al(0xF2); a.call("sb_write")
-    a.call("io_delay")
+    a.mov_cx(1); a.call("wait_ticks")
     out8(0x224, 0x82); in8(0x225); a.emit(0x50)
     in8(0x22E)  # ack 8-bit IRQ
     ser_puts("s_sb_m82")
@@ -450,6 +450,37 @@ def build_hwprobe_com() -> bytes:
     a.emit(0x5B); a.emit(0x58)
     ser_hex8_al(); a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
 
+    # SB16 20261222 High-Speed DMA abort reset (tb_sound_dsp.sv: cmd 0x48 + 0x90, then 2x6h 1->0 -> 0xAA)
+    a.mov_al(0x48); a.call("sb_write")
+    a.mov_al(0x0F); a.call("sb_write")
+    a.mov_al(0x00); a.call("sb_write")
+    a.mov_al(0x90); a.call("sb_write")
+    out8(0x226, 0x01); a.call("io_delay"); out8(0x226, 0x00)
+    a.call("sb_read"); a.emit(0x50)
+    ser_puts("s_sb_hsrst")
+    a.emit(0x58); ser_hex8_al(); ser_nl()
+
+    # SB16 8 MHz ISA Bus Pacing (12 BCLKs = 1.5 us per 0x22C read vs unpaced 0x80, measured via PIT Ch2)
+    # Program PIT Ch2 Mode 2 count=0xFFFF with GATE2=1, speaker data=0 (silent)
+    in8(0x61); a.emit(0x24, 0xFD, 0x0C, 0x01); a.out_dx_al()
+    out8(0x43, 0xB4); out8(0x42, 0xFF); out8(0x42, 0xFF)
+    # Measure 100x in(0x22C)
+    out8(0x43, 0x80); in8(0x42); a.emit(0x88, 0xC3); in8(0x42); a.emit(0x88, 0xC7)  # bx = start
+    a.mov_dx(0x22C); a.mov_cx(100)
+    a.label("sb_pace_l"); a.in_al_dx(); a.emit(0xE2, 0xFD)
+    out8(0x43, 0x80); in8(0x42); a.emit(0x88, 0xC1); in8(0x42); a.emit(0x88, 0xC5)  # cx = end
+    a.emit(0x89, 0xD8, 0x29, 0xC8, 0x50)  # ax = bx - cx; push ax
+    # Measure 100x in(0x80) unpaced
+    out8(0x43, 0x80); in8(0x42); a.emit(0x88, 0xC3); in8(0x42); a.emit(0x88, 0xC7)  # bx = start
+    a.mov_dx(0x0080); a.mov_cx(100)
+    a.label("unp_pace_l"); a.in_al_dx(); a.emit(0xE2, 0xFD)
+    out8(0x43, 0x80); in8(0x42); a.emit(0x88, 0xC1); in8(0x42); a.emit(0x88, 0xC5)  # cx = end
+    a.emit(0x89, 0xD8, 0x29, 0xC8, 0x50)  # ax = bx - cx; push ax
+    in8(0x61); a.emit(0x24, 0xFC); a.out_dx_al()
+    ser_puts("s_sb_pace")
+    a.emit(0x5B, 0x58)  # ax = sb_ticks, bx = unpaced_ticks
+    ser_hex16_ax(); a.emit(0x89, 0xD8); ser_hex16_ax(); ser_nl()
+
     # --- TEST 3: Dual-Bank OPL3 (0x388-0x38B) ---
     # Status read before timers (OPL3 returns 0x00) + 0x38A bus float readback (0xFF)
     opl_wr(0x388, 0x04, 0x60)
@@ -461,11 +492,11 @@ def build_hwprobe_com() -> bytes:
     ser_puts("s_opl_38a")
     a.emit(0x58); ser_hex8_al(); ser_nl()
 
-    # Real 80 us Timer 1 check: immediate read right after start MUST be 0x00 (NOT instant overflow!),
+    # Real OPL3 Timer 1 check: immediate read right after start MUST be 0x00 (NOT instant overflow!),
     # then after 1 BIOS tick (~55 ms >> 80 us) MUST be 0xC0!
     opl_wr(0x388, 0x02, 0xFF)
-    opl_wr(0x388, 0x04, 0x21)
-    in8(0x388); a.emit(0x50)  # immediate (~0 us) -> 0x00
+    out8(0x388, 0x04); out8(0x389, 0x21)
+    in8(0x388); a.emit(0x50)  # immediate (~1.5 us ISA read) -> 0x00!
     a.mov_cx(1); a.call("wait_ticks")
     in8(0x388); a.emit(0x50)  # after ~55 ms -> 0xC0
     opl_wr(0x388, 0x04, 0x60)
@@ -503,7 +534,7 @@ def build_hwprobe_com() -> bytes:
     opl_wr(0x220, 0xB0, 0x11)  # Key-off
     opl_wr(0x222, 0x04, 0x00)  # Back to 2-op
 
-    # --- TEST 5b: IBM PC Gameport Joystick (0x201) ---
+    # --- TEST 5b: IBM PC Gameport Joystick (0x201) + 8 MHz ISA Timed-Mode Pacing ---
     out8(0x201, 0xFF)
     in8(0x201); a.emit(0x50)   # immediately after write: 0xFF (all 4 axes charging, 4 buttons unpressed)
     a.mov_cx(2); a.call("wait_ticks")  # wait ~110ms >> 576us RC decay
@@ -512,6 +543,21 @@ def build_hwprobe_com() -> bytes:
     a.emit(0x5B); a.emit(0x58)  # al=before, bl=after
     ser_hex8_al()
     a.emit(0x88, 0xD8); ser_hex8_al(); ser_nl()
+
+    # Timed-mode tight polling loop at center (576.4 us / >=1.5 us per 0x201 read -> <= 420 iters, not ~5000+!)
+    out8(0x201, 0xFF)
+    a.mov_bx(0)
+    a.mov_dx(0x201)
+    a.label("jp_loop")
+    a.in_al_dx()
+    a.emit(0x43)                # inc bx
+    a.emit(0xA8, 0x01)          # test al, 0x01
+    a.jcc8(0x74, "jp_done")     # jz jp_done
+    a.emit(0x81, 0xFB); a.dw(5000)  # cmp bx, 5000
+    a.jcc8(0x72, "jp_loop")     # jb jp_loop
+    a.label("jp_done")
+    ser_puts("s_joy_poll")
+    a.emit(0x89, 0xD8); ser_hex16_ax(); ser_nl()
 
     # --- TEST 4: MPU-401 UART MIDI (0x330-0x331) ---
     in8(0x331); a.emit(0x50)
@@ -942,6 +988,7 @@ def build_hwprobe_com() -> bytes:
         ("s_s3_line", "S3_LINE="),
         ("s_s3_autoinc", "S3_AUTOINC="),
         ("s_joy", "JOY_201="),
+        ("s_joy_poll", "JOY_POLL="),
         ("s_sb_rst", "SB_RST="),
         ("s_sb_ver", "SB_VER="),
         ("s_sb_m80_init", "SB_M80_INIT="),
@@ -952,6 +999,8 @@ def build_hwprobe_com() -> bytes:
         ("s_sb_d808", "SB_D808="),
         ("s_sb_m82", "SB_M82="),
         ("s_sb_irqdyn", "SB_IRQDYN="),
+        ("s_sb_hsrst", "SB_HSRST="),
+        ("s_sb_pace", "SB_PACE="),
         ("s_opl_st0", "OPL_ST0="),
         ("s_opl_38a", "OPL_38A="),
         ("s_opl_st1", "OPL_ST1="),
@@ -1214,7 +1263,14 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
         chk("S3 8514/A Bresenham line DESTY_AXSTP/DESTX_DIASTP (3C)", kv.get("S3_LINE") == "3C", f"got={kv.get('S3_LINE')}")
         chk("S3 8514/A 0xBEE8 read_sel auto-increment (01DF027F)", kv.get("S3_AUTOINC") == "01DF027F", f"got={kv.get('S3_AUTOINC')}")
         chk("IBM PC Gameport 0x201 RC one-shot (FF -> F0)", kv.get("JOY_201") == "FFF0", f"got={kv.get('JOY_201')}")
+        jp = int(kv.get("JOY_POLL", "FFFF"), 16)
+        chk("IBM PC Gameport 0x201 8 MHz ISA pacing (<=450 polls at center 576us)", 100 <= jp <= 450, f"polls={jp}")
         chk("SB16 DSP Reset (0xAA)", kv.get("SB_RST") == "AA", f"got={kv.get('SB_RST')}")
+        chk("SB16 High-Speed DMA Abort Reset (0x90 -> 2x6h 1->0 -> 0xAA)", kv.get("SB_HSRST") == "AA", f"got={kv.get('SB_HSRST')}")
+        sbp_hex = kv.get("SB_PACE", "0000FFFF")
+        sb_ticks = int(sbp_hex[:4], 16) if len(sbp_hex) == 8 else 0
+        unp_ticks = int(sbp_hex[4:8], 16) if len(sbp_hex) == 8 else 0xFFFF
+        chk("SB16 0x22C 8 MHz ISA pacing (100x reads >= 150 PIT ticks vs 0x80)", sb_ticks >= 150 and sb_ticks > unp_ticks * 2, f"sb={sb_ticks} unpaced={unp_ticks}")
         chk("SB16 DSP Version (4.05)", kv.get("SB_VER") == "0405", f"got={kv.get('SB_VER')}")
         chk("SB16 Mixer 0x80 CT1745 IRQ7 (0xF4)", kv.get("SB_M80_INIT") == "F4", f"got={kv.get('SB_M80_INIT')}")
         chk("SB16 Mixer 0x80 preserves IRQ7 on 0xAE/0xAD (0xF4)", kv.get("SB_M80_AFTER") == "F4", f"got={kv.get('SB_M80_AFTER')}")
@@ -1308,13 +1364,416 @@ def run_hw_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def build_et4000_probe_com() -> bytes:
+    """Assemble ET4KPROB.COM: exercises native Tseng ET4000AX (et4000ax.rom V8.00N),
+    0x3BF/0x3D8 KEY, SR06/SR07, CR33/CR35 (CR11[7] protect)/CR3F, 0x3CB AX ID,
+    0x3CD/0x3CB independent dual-aperture 2MB banking, 0x3C6 STG1700 HiColor DAC,
+    and real VBE 101h (8bpp) / 111h (16bpp 5:6:5) / 112h (24bpp) scanout.
+    """
+    a = Asm16(0x0100)
+
+    def out8(port: int, val: int) -> None:
+        a.mov_dx(port); a.mov_al(val); a.out_dx_al()
+
+    def in8(port: int) -> None:
+        a.mov_dx(port); a.in_al_dx()
+
+    def cr_wr(idx: int, val: int) -> None:
+        a.mov_dx(0x3D4); a.mov_ax((val << 8) | idx); a.out_dx_ax()
+
+    def cr_rd(idx: int) -> None:
+        out8(0x3D4, idx); in8(0x3D5)
+
+    def sr_wr(idx: int, val: int) -> None:
+        a.mov_dx(0x3C4); a.mov_ax((val << 8) | idx); a.out_dx_ax()
+
+    def sr_rd(idx: int) -> None:
+        out8(0x3C4, idx); in8(0x3C5)
+
+    def ser_puts(lbl: str) -> None:
+        a.mov_si_lbl(lbl); a.call("puts")
+
+    # 1. VBE INT 10h AX=4F00h (Get VBE Controller Info -> "VESA" + TotalMemory in 64KB blocks)
+    # ES = CS = DS in .COM
+    a.mov_ax(0x4F00)
+    a.mov_di_lbl("vbe_buf")
+    a.emit(0xCD, 0x10)  # int 10h
+    a.emit(0x50)        # push ax (status = 004F)
+    ser_puts("s_vbe")
+    a.emit(0x58); a.call("hex16")
+    a.mov_si_lbl("vbe_buf"); a.mov_cx(4)
+    a.label("vbe_sig_l"); a.emit(0xAC); a.call("hex8"); a.emit(0xE2, 0xFA)
+    a.mov_si_lbl("vbe_buf"); a.emit(0x8B, 0x44, 0x12)  # mov ax, [si+18] (TotalMemory)
+    a.call("hex16")
+    a.mov_al(10); a.call("putc")
+
+    # 2. 6845 / Tseng KEY (0x3BF + 0x3D8):
+    #    3BF=03, 3D8=A0 -> read 3D8 == E0 (dmc7=1, herc2nd=1, dmc5=1)
+    #    3BF=01, 3D8=00 -> read 3D8 == A0 (window closed -> dmc7/dmc5 preserved, herc2nd=0)
+    out8(0x3BF, 0x03); out8(0x3D8, 0xA0); in8(0x3D8); a.emit(0x50)
+    out8(0x3BF, 0x01); out8(0x3D8, 0x00); in8(0x3D8); a.emit(0x50)
+    out8(0x3BF, 0x03); out8(0x3D8, 0xA0)  # re-open KEY cleanly
+    ser_puts("s_key")
+    a.emit(0x5B, 0x58)  # al = E0, bl = A0
+    a.call("hex8"); a.emit(0x88, 0xD8); a.call("hex8"); a.mov_al(10); a.call("putc")
+
+    # 3. Extended Sequencer SR06 / SR07 R/W
+    sr_wr(0x06, 0x5A); sr_wr(0x07, 0xA5)
+    sr_rd(0x06); a.emit(0x50)
+    sr_rd(0x07); a.emit(0x50)
+    sr_wr(0x06, 0x00); sr_wr(0x07, 0x00)
+    ser_puts("s_sr67")
+    a.emit(0x5B, 0x58)
+    a.call("hex8"); a.emit(0x88, 0xD8); a.call("hex8"); a.mov_al(10); a.call("putc")
+
+    # 4. Extended CRTC CR35 protection via CR11[7] + CR33/CR3F R/W
+    cr_rd(0x11); a.emit(0x50)           # save original CR11
+    a.emit(0x24, 0x7F)                  # clear CR11[7]
+    a.mov_dx(0x3D5); a.out_dx_al()
+    cr_wr(0x35, 0x0F); cr_rd(0x35); a.emit(0x50)  # unprotected -> 0F
+    cr_rd(0x11); a.emit(0x0C, 0x80); a.mov_dx(0x3D5); a.out_dx_al()  # set CR11[7] protect
+    cr_wr(0x35, 0x90); cr_rd(0x35); a.emit(0x50)  # protected -> 9F (bits 7 & 4 changed, [6:5,3:0] kept)
+    # Restore CR11 and clear CR35
+    cr_rd(0x11); a.emit(0x24, 0x7F); a.mov_dx(0x3D5); a.out_dx_al()
+    cr_wr(0x35, 0x00)
+    ser_puts("s_cr35")
+    a.emit(0x5B, 0x58)  # al=0F, bl=9F
+    a.call("hex8"); a.emit(0x88, 0xD8); a.call("hex8")
+    a.emit(0x58)        # pop saved CR11
+    a.emit(0x50); out8(0x3D4, 0x11); a.emit(0x58); a.mov_dx(0x3D5); a.out_dx_al()
+    a.mov_al(10); a.call("putc")
+
+    # 5. Extended Segment Select 0x3CB W32-vs-AX Identity (write 0x33 -> read 0x11)
+    out8(0x3CB, 0x33); in8(0x3CB); a.emit(0x50)
+    out8(0x3CB, 0x00); out8(0x3CD, 0x00)
+    ser_puts("s_3cb")
+    a.emit(0x58); a.call("hex8"); a.mov_al(10); a.call("putc")
+
+    # 6. HiColor RAMDAC 0x3C6: exact STG1700 protocol (matches boot1.rom 0x7A8C/0x7B29):
+    #    set cmd bit 4 (0x10), reset 3C8, 4 reads 3C6, 5th read 3C6 -> ext mode, write 01, 00, read 3C6 -> 0x01!
+    in8(0x3C8)
+    in8(0x3C6); in8(0x3C6); in8(0x3C6); in8(0x3C6)
+    out8(0x3C6, 0x10)
+    in8(0x3C8)
+    in8(0x3C6); in8(0x3C6); in8(0x3C6); in8(0x3C6)
+    in8(0x3C6)         # 5th read: enters STG1700 ext mode
+    out8(0x3C6, 0x01)  # index 0x01 (DAC ID)
+    out8(0x3C6, 0x00)  # zero high byte
+    in8(0x3C6); a.emit(0x50)  # expect 0x01!
+    # Disarm STG1700 ext mode (write 0x00 to hidac_cmd, reset 3C8)
+    in8(0x3C8)
+    in8(0x3C6); in8(0x3C6); in8(0x3C6); in8(0x3C6)
+    out8(0x3C6, 0x00)
+    in8(0x3C8)
+    ser_puts("s_hidac")
+    a.emit(0x58); a.call("hex8"); a.mov_al(10); a.call("putc")
+
+    # 7. Dual-Aperture Independent Read/Write 2 MB Banking in VBE 0x101 (640x480x8bpp)
+    a.mov_ax(0x4F02); a.mov_bx(0x0101); a.emit(0xCD, 0x10)
+    a.emit(0x06)  # push es
+    a.mov_ax(0xA000); a.emit(0x8E, 0xC0)  # mov es, 0xA000
+    # Bank 0: write 0x5A
+    out8(0x3CB, 0x00); out8(0x3CD, 0x00)
+    a.emit(0x26, 0xC6, 0x06, 0x00, 0x00, 0x5A)  # mov byte es:[0], 0x5A
+    # Bank 17 (1 MB + 64 KB: 3CB=0x11, 3CD=0x11): write 0xA5
+    out8(0x3CB, 0x11); out8(0x3CD, 0x11)
+    a.emit(0x26, 0xC6, 0x06, 0x00, 0x00, 0xA5)
+    # Bank 31 (top of 2 MB: 3CB=0x11, 3CD=0xFF): write 0x3C
+    out8(0x3CB, 0x11); out8(0x3CD, 0xFF)
+    a.emit(0x26, 0xC6, 0x06, 0x00, 0x00, 0x3C)
+    # Dual aperture: seg_rd=17, seg_wr=0 (3CB=0x10, 3CD=0x10)
+    out8(0x3CB, 0x10); out8(0x3CD, 0x10)
+    a.emit(0x26, 0xA0, 0x00, 0x00)  # mov al, es:[0] -> must read bank 17 (0xA5)!
+    a.emit(0x50)
+    a.emit(0x26, 0xC6, 0x06, 0x00, 0x00, 0x77)  # write 0x77 -> bank 0 only!
+    # Verify bank 0 == 77, bank 17 == A5, bank 31 == 3C
+    out8(0x3CB, 0x00); out8(0x3CD, 0x00); a.emit(0x26, 0xA0, 0x00, 0x00); a.emit(0x50)
+    out8(0x3CB, 0x11); out8(0x3CD, 0x11); a.emit(0x26, 0xA0, 0x00, 0x00); a.emit(0x50)
+    out8(0x3CB, 0x11); out8(0x3CD, 0xFF); a.emit(0x26, 0xA0, 0x00, 0x00); a.emit(0x50)
+    # Pop the 4 banked read bytes BEFORE restoring saved ES!
+    a.emit(0x5B, 0x59, 0x5A, 0x58)  # al=A5, dl=77, cl=A5, bl=3C
+    a.emit(0x07)  # pop es
+    a.emit(0x50, 0x52, 0x51, 0x53)
+    ser_puts("s_bank2m")
+    a.emit(0x5B, 0x59, 0x5A, 0x58)
+    a.call("hex8")
+    a.emit(0x88, 0xD0); a.call("hex8")
+    a.emit(0x88, 0xC8); a.call("hex8")
+    a.emit(0x88, 0xD8); a.call("hex8")
+    a.mov_al(10); a.call("putc")
+
+    # 8. Real VBE 0x111 (640x480x16bpp 5:6:5): fill banks 0..4 RED (0xF800), banks 5..9 GREEN (0x07E0)
+    a.mov_ax(0x4F02); a.mov_bx(0x0111); a.emit(0xCD, 0x10)
+    a.emit(0x06)
+    a.mov_ax(0xA000); a.emit(0x8E, 0xC0)
+    out8(0x3CB, 0x00)
+    a.mov_bx(0)
+    a.label("f16_loop")
+    a.mov_dx(0x3CD); a.emit(0x88, 0xD8); a.out_dx_al()  # wr_bank = bl
+    a.emit(0x31, 0xFF)          # xor di, di
+    a.mov_cx(0x8000)            # 32768 words = 64 KB
+    a.mov_ax(0xF800)            # RED 5:6:5
+    a.emit(0x80, 0xFB, 0x05)    # cmp bl, 5
+    a.jcc8(0x72, "f16_fill")    # jb f16_fill
+    a.mov_ax(0x07E0)            # GREEN 5:6:5
+    a.label("f16_fill")
+    a.emit(0xF3, 0xAB)          # rep stosw
+    a.emit(0xFE, 0xC3)          # inc bl
+    a.emit(0x80, 0xFB, 0x0A)    # cmp bl, 10
+    a.jcc8(0x72, "f16_loop")
+    a.emit(0x07)
+    ser_puts("s_16bpp"); a.mov_al(10); a.call("putc")
+    # Wait for keystroke from host after screendump
+    a.mov_ax(0x0000); a.emit(0xCD, 0x16)
+
+    # 9. Real VBE 0x112 (640x480x24bpp TrueColor): fill banks 0..14 with BGR=(0xFF, 0x80, 0x10) -> RGB=(16,128,255)
+    a.mov_ax(0x4F02); a.mov_bx(0x0112); a.emit(0xCD, 0x10)
+    a.emit(0x06)
+    a.mov_ax(0xA000); a.emit(0x8E, 0xC0)
+    out8(0x3CB, 0x00)
+    # 640*480*3 = 921,600 bytes = 14 banks + 4096 bytes. Write aligned 3-byte pixels across banks 0..14!
+    # Byte index mod 3 shifts by 65536 % 3 = 1 per bank! Use SI as phase (0=B:FF, 1=G:80, 2=R:10).
+    a.mov_bx(0)
+    a.emit(0x31, 0xF6)          # xor si, si
+    a.label("f24_bank")
+    a.mov_dx(0x3CD); a.emit(0x88, 0xD8); a.out_dx_al()
+    a.emit(0x31, 0xFF)          # xor di, di
+    a.mov_cx(0x0000)            # 65536 bytes
+    a.label("f24_px")
+    a.mov_al(0xFF)              # B = 255
+    a.emit(0x83, 0xFE, 0x00)    # cmp si, 0
+    a.jcc8(0x74, "f24_st")
+    a.mov_al(0x80)              # G = 128
+    a.emit(0x83, 0xFE, 0x01)    # cmp si, 1
+    a.jcc8(0x74, "f24_st")
+    a.mov_al(0x10)              # R = 16
+    a.label("f24_st")
+    a.emit(0xAA)                # stosb
+    a.emit(0x46)                # inc si
+    a.emit(0x83, 0xFE, 0x03)    # cmp si, 3
+    a.jcc8(0x72, "f24_next")
+    a.emit(0x31, 0xF6)          # xor si, si
+    a.label("f24_next")
+    a.emit(0x49)                # dec cx
+    a.jcc8(0x75, "f24_px")      # jnz f24_px
+    a.emit(0xFE, 0xC3)
+    a.emit(0x80, 0xFB, 0x0F)    # 15 banks = 983,040 bytes >= 921,600
+    a.jcc8(0x72, "f24_bank")
+    a.emit(0x07)
+    ser_puts("s_24bpp"); a.mov_al(10); a.call("putc")
+    a.mov_ax(0x0000); a.emit(0xCD, 0x16)
+
+    # Restore text mode 03h and exit
+    a.mov_ax(0x0003); a.emit(0xCD, 0x10)
+    a.mov_ax(0x4C00); a.emit(0xCD, 0x21)
+
+    # Helpers
+    a.label("putc")
+    a.emit(0x50, 0x52); a.mov_dx(0x3FD)
+    a.label("pw"); a.in_al_dx(); a.emit(0xA8, 0x20); a.jcc8(0x74, "pw")
+    a.emit(0x5A, 0x58, 0x52); a.mov_dx(0x3F8); a.out_dx_al(); a.emit(0x5A, 0xC3)
+    a.label("puts")
+    a.emit(0xAC, 0x08, 0xC0); a.jcc8(0x74, "pd"); a.call("putc"); a.jmp("puts")
+    a.label("pd"); a.emit(0xC3)
+    a.label("hex4")
+    a.emit(0x24, 0x0F, 0x04, 0x30, 0x3C, 0x39); a.jcc8(0x76, "h4o"); a.emit(0x04, 0x07)
+    a.label("h4o"); a.call("putc"); a.emit(0xC3)
+    a.label("hex8")
+    a.emit(0x50, 0x51, 0xB1, 0x04, 0xD2, 0xE8); a.call("hex4"); a.emit(0x59, 0x58); a.call("hex4"); a.emit(0xC3)
+    a.label("hex16")
+    a.emit(0x50, 0x88, 0xE0); a.call("hex8"); a.emit(0x58); a.call("hex8"); a.emit(0xC3)
+
+    for lbl, txt in [
+        ("s_vbe", "ET4K_VBE="),
+        ("s_key", "ET4K_KEY="),
+        ("s_sr67", "ET4K_SR67="),
+        ("s_cr35", "ET4K_CR35="),
+        ("s_3cb", "ET4K_3CB="),
+        ("s_hidac", "ET4K_HIDAC="),
+        ("s_bank2m", "ET4K_BANK2M="),
+        ("s_16bpp", "ET4K_16BPP=READY"),
+        ("s_24bpp", "ET4K_24BPP=READY"),
+    ]:
+        a.label(lbl); a.db_str(txt)
+    a.label("vbe_buf"); a.emit_bytes(bytes(512))
+    return a.link()
+
+
+def _read_ppm_pixel(ppm_path: Path, x: int, y: int) -> tuple[int, int, tuple[int, int, int]]:
+    data = ppm_path.read_bytes()
+    assert data[:2] == b"P6"
+    idx = 2
+    tokens: list[bytes] = []
+    while len(tokens) < 3:
+        while idx < len(data) and data[idx] in b" \t\r\n":
+            idx += 1
+        if data[idx] == ord("#"):
+            while idx < len(data) and data[idx] != ord("\n"):
+                idx += 1
+            continue
+        start = idx
+        while idx < len(data) and data[idx] not in b" \t\r\n":
+            idx += 1
+        tokens.append(data[start:idx])
+    w, h, _ = int(tokens[0]), int(tokens[1]), int(tokens[2])
+    rgb = data[idx + 1 :]
+    off = (y * w + x) * 3
+    return w, h, (rgb[off], rgb[off + 1], rgb[off + 2])
+
+
+def run_et4000_probe(vhd_path: Path, pack_dir: Path) -> tuple[bool, list[str]]:
+    tmp = Path(tempfile.mkdtemp(prefix="z486_et4kprobe_"))
+    ovl = tmp / "ovl.qcow2"
+    floppy = tmp / "probe.img"
+    mon_sock = tmp / "mon.sock"
+    ser_log = tmp / "serial.log"
+    ppm16 = tmp / "et4k_16bpp.ppm"
+    ppm24 = tmp / "et4k_24bpp.ppm"
+    report_lines: list[str] = []
+
+    try:
+        floppy.write_bytes(bytes(1474560))
+        subprocess.run([MFORMAT, "-i", str(floppy), "-f", "1440", "::"], check=True)
+        (tmp / "ET4KPROB.COM").write_bytes(build_et4000_probe_com())
+        subprocess.run([MCOPY, "-i", str(floppy), str(tmp / "ET4KPROB.COM"), "::/"], check=True)
+
+        with open(vhd_path, "rb") as vf:
+            vf.seek(-512, os.SEEK_END)
+            bfmt = "vpc" if vf.read(8) == b"conectix" else "raw"
+        subprocess.run([QEMU_IMG, "create", "-q", "-f", "qcow2", "-b", str(vhd_path), "-F", bfmt, str(ovl)], check=True)
+
+        env = os.environ.copy()
+        env["MISTER_AO486_HOME"] = str(pack_dir)
+        cmd = [
+            str(QEMU_BIN),
+            "-M", "pc",
+            "-cpu", "486",
+            "-m", "32",
+            "-L", str(ROMS_DIR),
+            "-L", str(SANDBOX_ROOT / "qemu-11.1.4" / "pc-bios"),
+            "-L", "/opt/homebrew/share/qemu",
+            "-vga", "none",
+            "-device", "et4000ax",
+            "-drive", f"file={ovl},format=qcow2,if=ide,index=0,media=disk,backing.file.locking=off",
+            "-drive", f"file={floppy},if=floppy,index=0,format=raw",
+            "-serial", f"file:{ser_log}",
+            "-display", "none",
+            "-monitor", f"unix:{mon_sock},server,nowait",
+        ]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        time.sleep(0.6)
+
+        def hmp(c: str) -> None:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(str(mon_sock))
+            s.settimeout(2.0)
+            try: s.recv(4096)
+            except Exception: pass
+            s.sendall((c + "\n").encode())
+            time.sleep(0.06)
+            try: s.recv(4096)
+            except Exception: pass
+            s.close()
+
+        def send_str(text: str) -> None:
+            kmap = {' ': 'spc', '\n': 'ret', '.': 'dot', '\\': 'backslash', ':': 'shift-semicolon'}
+            for ch in text:
+                k = kmap.get(ch, ('shift-' + ch.lower()) if ch.isupper() else ch)
+                hmp(f"sendkey {k}")
+                time.sleep(0.03)
+
+        for _ in range(14):
+            time.sleep(0.25)
+            hmp("sendkey 3")
+        time.sleep(0.2)
+        hmp("sendkey ret")
+        time.sleep(3.5)
+
+        send_str("A:\\ET4KPROB.COM\n")
+        deadline = time.time() + 20.0
+        got16 = False
+        got24 = False
+        while time.time() < deadline:
+            txt = ser_log.read_text(errors="replace") if ser_log.exists() else ""
+            if not got16 and "ET4K_16BPP=READY" in txt:
+                time.sleep(0.4)
+                hmp(f"screendump {ppm16}")
+                time.sleep(0.2)
+                got16 = True
+                hmp("sendkey spc")
+            if got16 and not got24 and "ET4K_24BPP=READY" in txt:
+                time.sleep(0.4)
+                hmp(f"screendump {ppm24}")
+                time.sleep(0.2)
+                got24 = True
+                hmp("sendkey spc")
+                time.sleep(0.3)
+                break
+            time.sleep(0.25)
+
+        hmp("quit")
+        proc.communicate(timeout=5)
+
+        kv: dict[str, str] = {}
+        if ser_log.exists():
+            for ln in ser_log.read_text(errors="replace").splitlines():
+                if "=" in ln:
+                    k, v = ln.split("=", 1)
+                    kv[k.strip()] = v.strip()
+
+        checks: list[tuple[str, bool, str]] = []
+        def chk(name: str, ok: bool, detail: str) -> None:
+            checks.append((name, ok, detail))
+
+        # VBE 4F00h: status=004F, sig="VESA"=56455341, TotalMemory=0020 (32 * 64KB = 2 MB!)
+        chk("ET4000AX V8.00N VBE 4F00h (004F + VESA + 2MB=0020)", kv.get("ET4K_VBE") == "004F564553410020", f"got={kv.get('ET4K_VBE')}")
+        chk("ET4000AX 0x3BF/0x3D8 Tseng KEY gating (E0 -> A0)", kv.get("ET4K_KEY") == "E0A0", f"got={kv.get('ET4K_KEY')}")
+        chk("ET4000AX Extended Sequencer SR06/SR07 R/W (5AA5)", kv.get("ET4K_SR67") == "5AA5", f"got={kv.get('ET4K_SR67')}")
+        chk("ET4000AX CR35 Overflow + CR11[7] protection (0F -> 9F)", kv.get("ET4K_CR35") == "0F9F", f"got={kv.get('ET4K_CR35')}")
+        chk("ET4000AX 0x3CB W32-vs-AX Identity (write 33 -> read 11)", kv.get("ET4K_3CB") == "11", f"got={kv.get('ET4K_3CB')}")
+        chk("ET4000AX 0x3C6 STG1700 HiColor DAC 4-read probe (01)", kv.get("ET4K_HIDAC") == "01", f"got={kv.get('ET4K_HIDAC')}")
+        chk("ET4000AX Dual-Aperture 2MB Banking (0x3CD+0x3CB: A577A53C)", kv.get("ET4K_BANK2M") == "A577A53C", f"got={kv.get('ET4K_BANK2M')}")
+
+        if ppm16.is_file():
+            w16, h16, top_rgb = _read_ppm_pixel(ppm16, 100, 50)
+            _, _, bot_rgb = _read_ppm_pixel(ppm16, 100, 400)
+            ok16 = (w16 == 640 and h16 == 480 and top_rgb[0] >= 248 and top_rgb[1] == 0 and top_rgb[2] == 0
+                    and bot_rgb[0] == 0 and bot_rgb[1] >= 252 and bot_rgb[2] == 0)
+            chk("ET4000AX VBE 111h 640x480x16bpp (5:6:5) pixel-exact scanout", ok16, f"{w16}x{h16} top={top_rgb} bot={bot_rgb}")
+        else:
+            chk("ET4000AX VBE 111h 640x480x16bpp (5:6:5) pixel-exact scanout", False, "no ppm16 captured")
+
+        if ppm24.is_file():
+            w24, h24, mid_rgb = _read_ppm_pixel(ppm24, 320, 240)
+            ok24 = (w24 == 640 and h24 == 480 and mid_rgb == (16, 128, 255))
+            chk("ET4000AX VBE 112h 640x480x24bpp TrueColor pixel-exact scanout", ok24, f"{w24}x{h24} mid={mid_rgb}")
+        else:
+            chk("ET4000AX VBE 112h 640x480x24bpp TrueColor pixel-exact scanout", False, "no ppm24 captured")
+
+        all_ok = all(c[1] for c in checks)
+        for name, ok, detail in checks:
+            tag = "PASS" if ok else "FAIL"
+            line = f"  [{tag}] {name} ({detail})"
+            report_lines.append(line)
+            print(line, flush=True)
+        passed = sum(1 for c in checks if c[1])
+        summary = f"ET4000AX PROBE SUMMARY: {passed}/{len(checks)} PASSED"
+        report_lines.append(summary)
+        print(f"\n{summary}\n", flush=True)
+        return all_ok, report_lines
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> int:
+    default_pack = "/Volumes/games/Z486" if Path("/Volumes/games/Z486/eXoWin3x_Top100.vhd").exists() else "/Volumes/_Roms/games/Z486"
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vhd", default="/Volumes/_Roms/games/Z486/eXoWin3x_Top100.vhd")
-    ap.add_argument("--pack-dir", default="/Volumes/_Roms/games/Z486")
+    ap.add_argument("--vhd", default=f"{default_pack}/eXoWin3x_Top100.vhd")
+    ap.add_argument("--pack-dir", default=default_pack)
     args = ap.parse_args()
-    ok, _ = run_hw_probe(Path(args.vhd), Path(args.pack_dir))
-    return 0 if ok else 1
+    ok1, _ = run_hw_probe(Path(args.vhd), Path(args.pack_dir))
+    ok2, _ = run_et4000_probe(Path(args.vhd), Path(args.pack_dir))
+    return 0 if (ok1 and ok2) else 1
 
 
 if __name__ == "__main__":
